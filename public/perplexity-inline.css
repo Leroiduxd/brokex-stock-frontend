@@ -1,0 +1,13 @@
+.base-ui-disable-scrollbar{scrollbar-width:none}.base-ui-disable-scrollbar::-webkit-scrollbar{display:none}
+html:not(.todesktop){background-color:#fcfcf9}@media (prefers-color-scheme:light){html:not([data-color-scheme]){background-color:#fcfcf9}}@media (prefers-color-scheme:dark){html:not([data-color-scheme]){background-color:#100e12}}html[data-color-scheme=light]:not(.todesktop){background-color:#fcfcf9!important}html[data-color-scheme=dark]:not(.todesktop){background-color:#100e12!important}
+
+/* Fix 3-column metrics grid clipping in French locale */
+.grid.grid-cols-3.min-w-max {
+  min-width: 0 !important;
+  width: 100% !important;
+}
+.grid.grid-cols-3.min-w-max .whitespace-nowrap {
+  white-space: normal !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+}

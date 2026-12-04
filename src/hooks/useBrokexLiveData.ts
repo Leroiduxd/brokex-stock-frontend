@@ -1,0 +1,341 @@
+"use client";
+
+import { useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  BROKEX_WS_URL,
+  brokexGet,
+  type ApiConfigResponse,
+  type ApiFifoOverview,
+  type ApiFifoQueueItem,
+  type ApiTradingOverview,
+  type ApiVaultAssetsResponse,
+  type ApiVaultBalanceSheet,
+  type ApiVaultConfig,
+  type ApiVaultHistoryResponse,
+  type ApiVaultHolder,
+  type ApiVaultOperation,
+  type ApiVaultOverview,
+  type ApiVaultPerformance,
+} from "../lib/brokexApi";
+
+export interface ApiPositionRecord {
+  id?: string;
+  trader: string;
+  asset: string;
+  symbol?: string;
+  direction?: "LONG" | "SHORT";
+  shares?: string;
+  collateral_usdc?: string;
+  debt_usdc?: string;
+  entry_price_18?: string;
+  opened_at?: number;
+  status?: string;
+  on_chain?: {
+    shares?: string;
+    debtShares?: string;
+    reservedCloseShares?: string;
+    positionEpoch?: string;
+  };
+  health?: {
+    price18?: string;
+    riskPrice18?: string;
+    positionValueUsdc?: string;
+    totalDebtUsdc?: string;
+    ltvBps?: string | number;
+    healthFactorWad?: string;
+    liquidationPrice18?: string;
+    liquidatable?: boolean;
+  };
+}
+
+export interface ApiOrderRecord {
+  order_id: number | string;
+  trader: string;
+  asset: string;
+  symbol?: string;
+  order_type: number;
+  order_type_name?: string;
+  leverage_bps?: number;
+  max_slippage_bps?: number;
+  expiry?: number;
+  amount: string;
+  trigger_price_18: string;
+  status: string;
+  tx_hash?: string;
+  created_at?: number;
+}
+
+export interface ApiTradeHistoryRecord {
+  id?: number | string;
+  tx_hash: string;
+  block_timestamp?: number;
+  trader: string;
+  asset: string;
+  symbol?: string;
+  action: string;
+  direction?: string;
+  shares?: string;
+  usdc_amount?: string;
+  exec_price_18?: string;
+  realized_pnl_usdc?: string;
+}
+
+export interface ApiProtocolActivityResponse {
+  chainId: number;
+  recentEvents: {
+    id: number;
+    tx_hash: string;
+    block_number: number;
+    block_timestamp: number;
+    contract_name: string;
+    contract_address: string;
+    event_name: string;
+    decoded_args_json?: string;
+  }[];
+  vaultOperations: ApiVaultOperation[];
+  trades: ApiTradeHistoryRecord[];
+  liquidations: {
+    tx_hash: string;
+    block_timestamp?: number;
+    trader?: string;
+    asset?: string;
+    debt_repaid_usdc?: string;
+  }[];
+}
+
+export function useBrokexConfig() {
+  return useQuery<ApiConfigResponse>({
+    queryKey: ["brokex-config"],
+    queryFn: () => brokexGet<ApiConfigResponse>("/api/v1/config"),
+    staleTime: 60_000,
+    refetchInterval: 120_000,
+  });
+}
+
+export function useTradingOverview() {
+  return useQuery<ApiTradingOverview>({
+    queryKey: ["brokex-trading-overview"],
+    queryFn: () => brokexGet<ApiTradingOverview>("/api/v1/trading/overview"),
+    refetchInterval: 15_000,
+    staleTime: 10_000,
+  });
+}
+
+export function useTradingPositions(trader?: string | null) {
+  return useQuery<{ disabled: boolean; positions: ApiPositionRecord[] }>({
+    queryKey: ["brokex-trading-positions", trader ?? "none"],
+    queryFn: () => {
+      if (!trader) return Promise.resolve({ disabled: false, positions: [] });
+      return brokexGet<{ disabled: boolean; positions: ApiPositionRecord[] }>(
+        `/api/v1/trading/positions?status=OPEN&trader=${trader}`
+      );
+    },
+    enabled: Boolean(trader),
+    refetchInterval: 10_000,
+  });
+}
+
+export function useTradingOrders(trader?: string | null) {
+  return useQuery<{ disabled: boolean; orders: ApiOrderRecord[] }>({
+    queryKey: ["brokex-trading-orders", trader ?? "none"],
+    queryFn: () => {
+      if (!trader) return Promise.resolve({ disabled: false, orders: [] });
+      return brokexGet<{ disabled: boolean; orders: ApiOrderRecord[] }>(
+        `/api/v1/trading/orders?status=ACTIVE&trader=${trader}`
+      );
+    },
+    enabled: Boolean(trader),
+    refetchInterval: 10_000,
+  });
+}
+
+export function useTradingHistory(trader?: string | null) {
+  return useQuery<ApiTradeHistoryRecord[]>({
+    queryKey: ["brokex-trading-history", trader ?? "none"],
+    queryFn: () => {
+      if (!trader) return Promise.resolve([]);
+      return brokexGet<ApiTradeHistoryRecord[]>(
+        `/api/v1/trading/history?trader=${trader}&limit=30`
+      );
+    },
+    enabled: Boolean(trader),
+    refetchInterval: 15_000,
+  });
+}
+
+export function useVaultOverviewApi() {
+  return useQuery<ApiVaultOverview>({
+    queryKey: ["brokex-vault-overview"],
+    queryFn: () => brokexGet<ApiVaultOverview>("/api/v1/vault/overview"),
+    refetchInterval: 12_000,
+  });
+}
+
+export function useVaultBalanceSheetApi() {
+  return useQuery<ApiVaultBalanceSheet>({
+    queryKey: ["brokex-vault-balance-sheet"],
+    queryFn: () => brokexGet<ApiVaultBalanceSheet>("/api/v1/vault/balance-sheet"),
+    refetchInterval: 15_000,
+  });
+}
+
+export function useVaultAssetsApi() {
+  return useQuery<ApiVaultAssetsResponse>({
+    queryKey: ["brokex-vault-assets"],
+    queryFn: () => brokexGet<ApiVaultAssetsResponse>("/api/v1/vault/assets"),
+    refetchInterval: 20_000,
+  });
+}
+
+export function useVaultHistoryApi(range: string, interval: "1h" | "1d") {
+  return useQuery<ApiVaultHistoryResponse>({
+    queryKey: ["brokex-vault-history", range, interval],
+    queryFn: () =>
+      brokexGet<ApiVaultHistoryResponse>(
+        `/api/v1/vault/history?range=${range}&interval=${interval}`
+      ),
+    refetchInterval: 30_000,
+  });
+}
+
+export function useVaultPerformanceApi() {
+  return useQuery<ApiVaultPerformance>({
+    queryKey: ["brokex-vault-performance"],
+    queryFn: () => brokexGet<ApiVaultPerformance>("/api/v1/vault/performance"),
+    refetchInterval: 20_000,
+  });
+}
+
+export function useVaultHoldersApi() {
+  return useQuery<ApiVaultHolder[]>({
+    queryKey: ["brokex-vault-holders"],
+    queryFn: () => brokexGet<ApiVaultHolder[]>("/api/v1/vault/holders?limit=100"),
+    refetchInterval: 30_000,
+  });
+}
+
+export function useVaultOperationsApi() {
+  return useQuery<ApiVaultOperation[]>({
+    queryKey: ["brokex-vault-operations"],
+    queryFn: () =>
+      brokexGet<ApiVaultOperation[]>("/api/v1/vault/operations?limit=50"),
+    refetchInterval: 20_000,
+  });
+}
+
+export function useVaultConfigApi() {
+  return useQuery<ApiVaultConfig>({
+    queryKey: ["brokex-vault-config"],
+    queryFn: () => brokexGet<ApiVaultConfig>("/api/v1/vault/config"),
+    staleTime: 60_000,
+  });
+}
+
+export function useFifoOverviewApi() {
+  return useQuery<ApiFifoOverview>({
+    queryKey: ["brokex-fifo-overview"],
+    queryFn: () => brokexGet<ApiFifoOverview>("/api/v1/fifo/overview"),
+    refetchInterval: 12_000,
+  });
+}
+
+export function useFifoQueueApi() {
+  return useQuery<ApiFifoQueueItem[]>({
+    queryKey: ["brokex-fifo-queue"],
+    queryFn: () =>
+      brokexGet<ApiFifoQueueItem[]>("/api/v1/fifo/queue?includeCompleted=true"),
+    refetchInterval: 12_000,
+  });
+}
+
+export function useProtocolActivityApi() {
+  return useQuery<ApiProtocolActivityResponse>({
+    queryKey: ["brokex-protocol-activity"],
+    queryFn: () => brokexGet<ApiProtocolActivityResponse>("/api/v1/activity?limit=50"),
+    refetchInterval: 15_000,
+  });
+}
+
+export function useBrokexWebSocketSync() {
+  const qc = useQueryClient();
+
+  useEffect(() => {
+    let ws: WebSocket | null = null;
+    let closed = false;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const connect = () => {
+      if (closed || typeof WebSocket === "undefined") return;
+      try {
+        ws = new WebSocket(BROKEX_WS_URL);
+        ws.onopen = () => {
+          ws?.send(
+            JSON.stringify({
+              action: "subscribe",
+              topics: [
+                "vault:update",
+                "fifo:update",
+                "position:update",
+                "order:new",
+                "order:executed",
+                "order:cancelled",
+                "liquidation:new",
+                "activity:new",
+                "market:pool:update",
+              ],
+            })
+          );
+        };
+        ws.onmessage = (evt) => {
+          try {
+            const msg = JSON.parse(String(evt.data)) as { topic?: string };
+            const topic = msg.topic ?? "";
+            if (topic.startsWith("vault:") || topic.startsWith("fifo:")) {
+              qc.invalidateQueries({ queryKey: ["brokex-vault-overview"] });
+              qc.invalidateQueries({ queryKey: ["brokex-vault-balance-sheet"] });
+              qc.invalidateQueries({ queryKey: ["brokex-fifo-overview"] });
+              qc.invalidateQueries({ queryKey: ["brokex-fifo-queue"] });
+            }
+            if (
+              topic.startsWith("position:") ||
+              topic.startsWith("order:") ||
+              topic.startsWith("liquidation:")
+            ) {
+              qc.invalidateQueries({ queryKey: ["brokex-trading-overview"] });
+              qc.invalidateQueries({ queryKey: ["brokex-trading-positions"] });
+              qc.invalidateQueries({ queryKey: ["brokex-trading-orders"] });
+              qc.invalidateQueries({ queryKey: ["brokex-trading-history"] });
+            }
+            if (topic === "market:pool:update") {
+              qc.invalidateQueries({ queryKey: ["brokex-assets"] });
+              qc.invalidateQueries({ queryKey: ["brokex-market-data"] });
+            }
+            if (topic === "activity:new") {
+              qc.invalidateQueries({ queryKey: ["brokex-protocol-activity"] });
+            }
+          } catch {
+            // ignore non-JSON frames
+          }
+        };
+        ws.onclose = () => {
+          if (!closed) {
+            reconnectTimer = setTimeout(connect, 5_000);
+          }
+        };
+        ws.onerror = () => {
+          ws?.close();
+        };
+      } catch {
+        // ignore WS errors
+      }
+    };
+
+    connect();
+    return () => {
+      closed = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      ws?.close();
+    };
+  }, [qc]);
+}
