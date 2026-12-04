@@ -113,6 +113,11 @@ export function PositionManager({
           const newLeverage =
             newCollateral > 0 ? pos.sizeUsd / newCollateral : pos.leverage;
 
+          const reservedShares = pos.reservedCloseShares ?? 0;
+          const freeShares = Math.max(0, pos.shares - reservedShares);
+          const requestedOrderShares = freeShares * (closePct / 100);
+          const hasFreeShares = freeShares > 1e-8;
+
           return (
             <div key={pos.id} className="p-4 space-y-3 hover:bg-white/[0.015] transition-colors">
               {/* Top Row: Asset + Direction + Actions */}
@@ -130,6 +135,11 @@ export function PositionManager({
                   >
                     {pos.side} {pos.leverage.toFixed(1)}x
                   </span>
+                  {pos.liquidatable && (
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-mono-num font-semibold uppercase bg-[#db6973]/25 text-[#db6973] border border-[#db6973]/40">
+                      Liquidatable
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -211,13 +221,19 @@ export function PositionManager({
 
                 <div>
                   <div className="font-sans text-[10.5px] text-[#e8e8e6]/45">
-                    Liq. Price
+                    On-chain Liq.
                   </div>
                   <div className="text-[#e8e8e6]">
-                    ${pos.liqPrice.toFixed(2)}{" "}
-                    <span className="text-[#e8e8e6]/55">
-                      ({pos.liqDistancePct.toFixed(1)}%)
-                    </span>
+                    {pos.liqPrice > 0 ? (
+                      <>
+                        ${pos.liqPrice.toFixed(2)}{" "}
+                        <span className="text-[#e8e8e6]/55">
+                          ({pos.liqDistancePct.toFixed(1)}%)
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-[#e8e8e6]/65">No liquidation</span>
+                    )}
                   </div>
                   <div className="text-[10px] text-[#e8e8e6]/40 mt-0.5">
                     Int: ${pos.accruedInterestUsd.toFixed(2)} · Fee: ${pos.tradingFeesUsd.toFixed(2)}
@@ -414,7 +430,7 @@ export function PositionManager({
                     ))}
                     <button
                       type="button"
-                      disabled={!(Number(triggerPriceInput) > 0)}
+                      disabled={!(Number(triggerPriceInput) > 0) || !hasFreeShares}
                       onClick={() => {
                         onCreateCloseOrder?.({
                           positionId: pos.id,
@@ -428,6 +444,15 @@ export function PositionManager({
                     >
                       Place {closeOrderType}
                     </button>
+                  </div>
+                  <div className="flex items-center justify-between text-[10.5px] font-mono-num text-[#e8e8e6]/45">
+                    <span>
+                      Free shares: {freeShares.toFixed(4)} / {pos.shares.toFixed(4)} {pos.tokenSymbol}
+                      {reservedShares > 0 ? ` (${reservedShares.toFixed(4)} reserved)` : ""}
+                    </span>
+                    <span>
+                      Order size: {requestedOrderShares.toFixed(4)} {pos.tokenSymbol}
+                    </span>
                   </div>
                 </div>
               )}

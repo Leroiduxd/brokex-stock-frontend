@@ -1,5 +1,59 @@
 import { BASE_USDC_ADDRESS } from "./assets";
 
+export const AERODROME_QUOTER_V2_ADDRESS =
+  "0x254cF9E1E6e233aa1AC962CB9B05b2cfeAaE15b0" as const;
+
+export const AERODROME_QUOTER_V2_ABI = [
+  {
+    name: "quoteExactInputSingle",
+    type: "function",
+    stateMutability: "nonpayable",
+    inputs: [
+      {
+        name: "params",
+        type: "tuple",
+        components: [
+          { name: "tokenIn", type: "address" },
+          { name: "tokenOut", type: "address" },
+          { name: "amountIn", type: "uint256" },
+          { name: "tickSpacing", type: "int24" },
+          { name: "sqrtPriceLimitX96", type: "uint160" },
+        ],
+      },
+    ],
+    outputs: [
+      { name: "amountOut", type: "uint256" },
+      { name: "sqrtPriceX96After", type: "uint160" },
+      { name: "initializedTicksCrossed", type: "uint32" },
+      { name: "gasEstimate", type: "uint256" },
+    ],
+  },
+  {
+    name: "quoteExactOutputSingle",
+    type: "function",
+    stateMutability: "nonpayable",
+    inputs: [
+      {
+        name: "params",
+        type: "tuple",
+        components: [
+          { name: "tokenIn", type: "address" },
+          { name: "tokenOut", type: "address" },
+          { name: "amount", type: "uint256" },
+          { name: "tickSpacing", type: "int24" },
+          { name: "sqrtPriceLimitX96", type: "uint160" },
+        ],
+      },
+    ],
+    outputs: [
+      { name: "amountIn", type: "uint256" },
+      { name: "sqrtPriceX96After", type: "uint160" },
+      { name: "initializedTicksCrossed", type: "uint32" },
+      { name: "gasEstimate", type: "uint256" },
+    ],
+  },
+] as const;
+
 export const BROKEX_CHAIN_ID = 8453 as const;
 
 export const BROKEX_CONTRACTS = {
@@ -381,6 +435,41 @@ export const LONG_MANAGER_ABI = [
     outputs: [{ type: "uint256" }],
   },
   {
+    name: "availableSharesForShort",
+    type: "function",
+    stateMutability: "view",
+    inputs: [{ name: "asset", type: "address" }],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    name: "totalLongShares",
+    type: "function",
+    stateMutability: "view",
+    inputs: [{ name: "asset", type: "address" }],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    name: "totalBorrowedShares",
+    type: "function",
+    stateMutability: "view",
+    inputs: [{ name: "asset", type: "address" }],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    name: "pendingRecallShares",
+    type: "function",
+    stateMutability: "view",
+    inputs: [{ name: "asset", type: "address" }],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    name: "currentLongAprBps",
+    type: "function",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint256" }],
+  },
+  {
     name: "getPosition",
     type: "function",
     stateMutability: "view",
@@ -447,6 +536,31 @@ export const SHORT_MANAGER_ABI = [
           { name: "positionEpoch", type: "uint64" },
           { name: "lastAccrualTime", type: "uint48" },
           { name: "aprBps", type: "uint16" },
+        ],
+      },
+    ],
+  },
+  {
+    name: "getShortHealth",
+    type: "function",
+    stateMutability: "view",
+    inputs: [
+      { name: "trader", type: "address" },
+      { name: "asset", type: "address" },
+    ],
+    outputs: [
+      {
+        type: "tuple",
+        components: [
+          { name: "price18", type: "uint256" },
+          { name: "buybackValueUsdc", type: "uint256" },
+          { name: "collateralUsdc", type: "uint256" },
+          { name: "accruedInterestUsdc", type: "uint256" },
+          { name: "remainingEquityUsdc", type: "uint256" },
+          { name: "marginRatioBps", type: "uint256" },
+          { name: "healthFactorWad", type: "uint256" },
+          { name: "liquidationPrice18", type: "uint256" },
+          { name: "liquidatable", type: "bool" },
         ],
       },
     ],

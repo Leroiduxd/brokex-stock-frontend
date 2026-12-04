@@ -1,6 +1,23 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  async redirects() {
+    const tickers = [
+      "nvda",
+      "aapl",
+      "msft",
+      "googl",
+      "amzn",
+      "meta",
+      "tsla",
+      "spcx",
+    ];
+    return tickers.map((sym) => ({
+      source: `/${sym}`,
+      destination: `/trade/${sym}`,
+      permanent: true,
+    }));
+  },
   async rewrites() {
     return [
       {

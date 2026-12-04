@@ -84,12 +84,28 @@ export function useBrokexTransactions() {
     async (
       approveSpender: `0x${string}` | null,
       requiredUsdcRaw: bigint,
+      simulateConfig: {
+        address: `0x${string}`;
+        abi: readonly unknown[];
+        functionName: string;
+        args: readonly unknown[];
+      } | null,
       fn: () => Promise<`0x${string}`>
     ) => {
       setErrorMsg(null);
       setTxHash(null);
       try {
+        await qc.refetchQueries({ queryKey: ["brokex-config"] });
         await ensureReadyAndApprove(approveSpender, requiredUsdcRaw);
+        if (simulateConfig && publicClient && address) {
+          await publicClient.simulateContract({
+            address: simulateConfig.address,
+            abi: simulateConfig.abi as never,
+            functionName: simulateConfig.functionName as never,
+            args: simulateConfig.args as never,
+            account: address,
+          });
+        }
         setStage("awaiting_signature");
         const hash = await fn();
         setTxHash(hash);
@@ -99,10 +115,12 @@ export function useBrokexTransactions() {
         }
         setStage("success");
         qc.invalidateQueries({ queryKey: ["brokex-trading-overview"] });
+        qc.invalidateQueries({ queryKey: ["brokex-trading-asset"] });
         qc.invalidateQueries({ queryKey: ["brokex-trading-positions"] });
         qc.invalidateQueries({ queryKey: ["brokex-trading-orders"] });
         qc.invalidateQueries({ queryKey: ["brokex-trading-history"] });
         qc.invalidateQueries({ queryKey: ["brokex-vault-overview"] });
+        qc.invalidateQueries({ queryKey: ["brokex-vault-liquidity"] });
         qc.invalidateQueries({ queryKey: ["brokex-vault-balance-sheet"] });
         qc.invalidateQueries({ queryKey: ["brokex-fifo-overview"] });
         qc.invalidateQueries({ queryKey: ["brokex-fifo-queue"] });
@@ -116,7 +134,7 @@ export function useBrokexTransactions() {
         throw err;
       }
     },
-    [ensureReadyAndApprove, publicClient, qc]
+    [address, ensureReadyAndApprove, publicClient, qc]
   );
 
   // --- BrokexRouter Actions ---
@@ -124,30 +142,37 @@ export function useBrokexTransactions() {
   const openLong = useCallback(
     async (params: {
       asset: `0x${string}`;
-      marginUsdc: number;
-      leverage: number;
+      marginUsdcRaw: bigint;
+      leverageBps: number;
       minSharesOutRaw?: bigint;
       deadlineSeconds?: number;
     }) => {
-      const marginRaw = parseUnits(params.marginUsdc.toFixed(6), 6);
-      const leverageBps = Math.round(params.leverage * 10_000);
-      const deadline = BigInt(
-        Math.floor(Date.now() / 1000) + (params.deadlineSeconds ?? 600)
-      );
-      return runContractWrite(BROKEX_CONTRACTS.router, marginRaw, () =>
-        writeContractAsync({
+      const deadline =
+        Math.floor(Date.now() / 1000) + (params.deadlineSeconds ?? 600);
+      const args = [
+        params.asset,
+        params.marginUsdcRaw,
+        params.leverageBps,
+        params.minSharesOutRaw ?? BigInt(0),
+        deadline,
+      ] as const;
+      return runContractWrite(
+        BROKEX_CONTRACTS.router,
+        params.marginUsdcRaw,
+        {
           address: BROKEX_CONTRACTS.router,
           abi: BROKEX_ROUTER_ABI,
           functionName: "openLong",
-          args: [
-            params.asset,
-            marginRaw,
-            leverageBps,
-            params.minSharesOutRaw ?? BigInt(0),
-            Number(deadline),
-          ],
-          chainId: BROKEX_CHAIN_ID,
-        })
+          args,
+        },
+        () =>
+          writeContractAsync({
+            address: BROKEX_CONTRACTS.router,
+            abi: BROKEX_ROUTER_ABI,
+            functionName: "openLong",
+            args,
+            chainId: BROKEX_CHAIN_ID,
+          })
       );
     },
     [runContractWrite, writeContractAsync]
@@ -162,35 +187,54 @@ export function useBrokexTransactions() {
     }) => {
       const deadline =
         Math.floor(Date.now() / 1000) + (params.deadlineSeconds ?? 600);
-      return runContractWrite(null, BigInt(0), () =>
-        writeContractAsync({
+      const args = [
+        params.asset,
+        params.sharesToCloseRaw,
+        params.minUsdcOutRaw ?? BigInt(0),
+        deadline,
+      ] as const;
+      return runContractWrite(
+        null,
+        BigInt(0),
+        {
           address: BROKEX_CONTRACTS.router,
           abi: BROKEX_ROUTER_ABI,
           functionName: "closeLong",
-          args: [
-            params.asset,
-            params.sharesToCloseRaw,
-            params.minUsdcOutRaw ?? BigInt(0),
-            deadline,
-          ],
-          chainId: BROKEX_CHAIN_ID,
-        })
+          args,
+        },
+        () =>
+          writeContractAsync({
+            address: BROKEX_CONTRACTS.router,
+            abi: BROKEX_ROUTER_ABI,
+            functionName: "closeLong",
+            args,
+            chainId: BROKEX_CHAIN_ID,
+          })
       );
     },
     [runContractWrite, writeContractAsync]
   );
 
   const addLongMargin = useCallback(
-    async (params: { asset: `0x${string}`; amountUsdc: number }) => {
-      const amountRaw = parseUnits(params.amountUsdc.toFixed(6), 6);
-      return runContractWrite(BROKEX_CONTRACTS.router, amountRaw, () =>
-        writeContractAsync({
+    async (params: { asset: `0x${string}`; amountUsdcRaw: bigint }) => {
+      const args = [params.asset, params.amountUsdcRaw] as const;
+      return runContractWrite(
+        BROKEX_CONTRACTS.router,
+        params.amountUsdcRaw,
+        {
           address: BROKEX_CONTRACTS.router,
           abi: BROKEX_ROUTER_ABI,
           functionName: "addLongMargin",
-          args: [params.asset, amountRaw],
-          chainId: BROKEX_CHAIN_ID,
-        })
+          args,
+        },
+        () =>
+          writeContractAsync({
+            address: BROKEX_CONTRACTS.router,
+            abi: BROKEX_ROUTER_ABI,
+            functionName: "addLongMargin",
+            args,
+            chainId: BROKEX_CHAIN_ID,
+          })
       );
     },
     [runContractWrite, writeContractAsync]
@@ -199,29 +243,37 @@ export function useBrokexTransactions() {
   const openShort = useCallback(
     async (params: {
       asset: `0x${string}`;
-      marginUsdc: number;
-      leverage: number;
+      marginUsdcRaw: bigint;
+      leverageBps: number;
       maxSharesInRaw?: bigint;
       deadlineSeconds?: number;
     }) => {
-      const marginRaw = parseUnits(params.marginUsdc.toFixed(6), 6);
-      const leverageBps = Math.round(params.leverage * 10_000);
       const deadline =
         Math.floor(Date.now() / 1000) + (params.deadlineSeconds ?? 600);
-      return runContractWrite(BROKEX_CONTRACTS.router, marginRaw, () =>
-        writeContractAsync({
+      const args = [
+        params.asset,
+        params.marginUsdcRaw,
+        params.leverageBps,
+        params.maxSharesInRaw ?? BigInt(0),
+        deadline,
+      ] as const;
+      return runContractWrite(
+        BROKEX_CONTRACTS.router,
+        params.marginUsdcRaw,
+        {
           address: BROKEX_CONTRACTS.router,
           abi: BROKEX_ROUTER_ABI,
           functionName: "openShort",
-          args: [
-            params.asset,
-            marginRaw,
-            leverageBps,
-            params.maxSharesInRaw ?? BigInt(0),
-            deadline,
-          ],
-          chainId: BROKEX_CHAIN_ID,
-        })
+          args,
+        },
+        () =>
+          writeContractAsync({
+            address: BROKEX_CONTRACTS.router,
+            abi: BROKEX_ROUTER_ABI,
+            functionName: "openShort",
+            args,
+            chainId: BROKEX_CHAIN_ID,
+          })
       );
     },
     [runContractWrite, writeContractAsync]
@@ -236,35 +288,54 @@ export function useBrokexTransactions() {
     }) => {
       const deadline =
         Math.floor(Date.now() / 1000) + (params.deadlineSeconds ?? 600);
-      return runContractWrite(null, BigInt(0), () =>
-        writeContractAsync({
+      const args = [
+        params.asset,
+        params.sharesToCloseRaw,
+        params.maxUsdcInRaw ?? BigInt(0),
+        deadline,
+      ] as const;
+      return runContractWrite(
+        null,
+        BigInt(0),
+        {
           address: BROKEX_CONTRACTS.router,
           abi: BROKEX_ROUTER_ABI,
           functionName: "closeShort",
-          args: [
-            params.asset,
-            params.sharesToCloseRaw,
-            params.maxUsdcInRaw ?? BigInt(0),
-            deadline,
-          ],
-          chainId: BROKEX_CHAIN_ID,
-        })
+          args,
+        },
+        () =>
+          writeContractAsync({
+            address: BROKEX_CONTRACTS.router,
+            abi: BROKEX_ROUTER_ABI,
+            functionName: "closeShort",
+            args,
+            chainId: BROKEX_CHAIN_ID,
+          })
       );
     },
     [runContractWrite, writeContractAsync]
   );
 
   const addShortMargin = useCallback(
-    async (params: { asset: `0x${string}`; amountUsdc: number }) => {
-      const amountRaw = parseUnits(params.amountUsdc.toFixed(6), 6);
-      return runContractWrite(BROKEX_CONTRACTS.router, amountRaw, () =>
-        writeContractAsync({
+    async (params: { asset: `0x${string}`; amountUsdcRaw: bigint }) => {
+      const args = [params.asset, params.amountUsdcRaw] as const;
+      return runContractWrite(
+        BROKEX_CONTRACTS.router,
+        params.amountUsdcRaw,
+        {
           address: BROKEX_CONTRACTS.router,
           abi: BROKEX_ROUTER_ABI,
           functionName: "addShortMargin",
-          args: [params.asset, amountRaw],
-          chainId: BROKEX_CHAIN_ID,
-        })
+          args,
+        },
+        () =>
+          writeContractAsync({
+            address: BROKEX_CONTRACTS.router,
+            abi: BROKEX_ROUTER_ABI,
+            functionName: "addShortMargin",
+            args,
+            chainId: BROKEX_CHAIN_ID,
+          })
       );
     },
     [runContractWrite, writeContractAsync]
@@ -274,29 +345,36 @@ export function useBrokexTransactions() {
     async (params: {
       asset: `0x${string}`;
       isLong: boolean;
-      marginUsdc: number;
-      leverage: number;
-      limitPriceUsd: number;
+      marginUsdcRaw: bigint;
+      leverageBps: number;
+      limitPrice18: bigint;
       expiry?: number;
     }) => {
-      const marginRaw = parseUnits(params.marginUsdc.toFixed(6), 6);
-      const leverageBps = Math.round(params.leverage * 10_000);
-      const limitPrice18 = parseUnits(params.limitPriceUsd.toFixed(6), 18);
-      return runContractWrite(BROKEX_CONTRACTS.router, marginRaw, () =>
-        writeContractAsync({
+      const args = [
+        params.asset,
+        params.isLong,
+        params.marginUsdcRaw,
+        params.leverageBps,
+        params.limitPrice18,
+        params.expiry ?? 0,
+      ] as const;
+      return runContractWrite(
+        BROKEX_CONTRACTS.router,
+        params.marginUsdcRaw,
+        {
           address: BROKEX_CONTRACTS.router,
           abi: BROKEX_ROUTER_ABI,
           functionName: "createLimitOpenOrder",
-          args: [
-            params.asset,
-            params.isLong,
-            marginRaw,
-            leverageBps,
-            limitPrice18,
-            params.expiry ?? 0,
-          ],
-          chainId: BROKEX_CHAIN_ID,
-        })
+          args,
+        },
+        () =>
+          writeContractAsync({
+            address: BROKEX_CONTRACTS.router,
+            abi: BROKEX_ROUTER_ABI,
+            functionName: "createLimitOpenOrder",
+            args,
+            chainId: BROKEX_CHAIN_ID,
+          })
       );
     },
     [runContractWrite, writeContractAsync]
@@ -307,26 +385,35 @@ export function useBrokexTransactions() {
       asset: `0x${string}`;
       orderType: OrderTypeCode;
       sharesRaw: bigint;
-      triggerPriceUsd: number;
+      triggerPrice18: bigint;
       maxSlippageBps?: number;
       expiry?: number;
     }) => {
-      const triggerPrice18 = parseUnits(params.triggerPriceUsd.toFixed(6), 18);
-      return runContractWrite(null, BigInt(0), () =>
-        writeContractAsync({
+      const args = [
+        params.asset,
+        params.orderType,
+        params.sharesRaw,
+        params.triggerPrice18,
+        params.maxSlippageBps ?? 200,
+        params.expiry ?? 0,
+      ] as const;
+      return runContractWrite(
+        null,
+        BigInt(0),
+        {
           address: BROKEX_CONTRACTS.router,
           abi: BROKEX_ROUTER_ABI,
           functionName: "createCloseOrder",
-          args: [
-            params.asset,
-            params.orderType,
-            params.sharesRaw,
-            triggerPrice18,
-            params.maxSlippageBps ?? 200,
-            params.expiry ?? 0,
-          ],
-          chainId: BROKEX_CHAIN_ID,
-        })
+          args,
+        },
+        () =>
+          writeContractAsync({
+            address: BROKEX_CONTRACTS.router,
+            abi: BROKEX_ROUTER_ABI,
+            functionName: "createCloseOrder",
+            args,
+            chainId: BROKEX_CHAIN_ID,
+          })
       );
     },
     [runContractWrite, writeContractAsync]
@@ -334,14 +421,23 @@ export function useBrokexTransactions() {
 
   const cancelOrder = useCallback(
     async (orderId: bigint) =>
-      runContractWrite(null, BigInt(0), () =>
-        writeContractAsync({
+      runContractWrite(
+        null,
+        BigInt(0),
+        {
           address: BROKEX_CONTRACTS.router,
           abi: BROKEX_ROUTER_ABI,
           functionName: "cancelOrder",
-          args: [orderId],
-          chainId: BROKEX_CHAIN_ID,
-        })
+          args: [orderId] as const,
+        },
+        () =>
+          writeContractAsync({
+            address: BROKEX_CONTRACTS.router,
+            abi: BROKEX_ROUTER_ABI,
+            functionName: "cancelOrder",
+            args: [orderId],
+            chainId: BROKEX_CHAIN_ID,
+          })
       ),
     [runContractWrite, writeContractAsync]
   );
@@ -352,14 +448,23 @@ export function useBrokexTransactions() {
     async (amountUsdc: number) => {
       if (!address) throw new Error("Connect wallet first");
       const assetsRaw = parseUnits(amountUsdc.toFixed(6), 6);
-      return runContractWrite(BROKEX_CONTRACTS.vault, assetsRaw, () =>
-        writeContractAsync({
+      return runContractWrite(
+        BROKEX_CONTRACTS.vault,
+        assetsRaw,
+        {
           address: BROKEX_CONTRACTS.vault,
           abi: BROKEX_VAULT_ABI,
           functionName: "deposit",
-          args: [assetsRaw, address],
-          chainId: BROKEX_CHAIN_ID,
-        })
+          args: [assetsRaw, address] as const,
+        },
+        () =>
+          writeContractAsync({
+            address: BROKEX_CONTRACTS.vault,
+            abi: BROKEX_VAULT_ABI,
+            functionName: "deposit",
+            args: [assetsRaw, address],
+            chainId: BROKEX_CHAIN_ID,
+          })
       );
     },
     [address, runContractWrite, writeContractAsync]
@@ -370,14 +475,23 @@ export function useBrokexTransactions() {
       if (!address) throw new Error("Connect wallet first");
       const sharesRaw = parseUnits(shares.toFixed(9), 9);
       const approveRaw = parseUnits((maxAssetsUsdc * 1.02).toFixed(6), 6);
-      return runContractWrite(BROKEX_CONTRACTS.vault, approveRaw, () =>
-        writeContractAsync({
+      return runContractWrite(
+        BROKEX_CONTRACTS.vault,
+        approveRaw,
+        {
           address: BROKEX_CONTRACTS.vault,
           abi: BROKEX_VAULT_ABI,
           functionName: "mint",
-          args: [sharesRaw, address],
-          chainId: BROKEX_CHAIN_ID,
-        })
+          args: [sharesRaw, address] as const,
+        },
+        () =>
+          writeContractAsync({
+            address: BROKEX_CONTRACTS.vault,
+            abi: BROKEX_VAULT_ABI,
+            functionName: "mint",
+            args: [sharesRaw, address],
+            chainId: BROKEX_CHAIN_ID,
+          })
       );
     },
     [address, runContractWrite, writeContractAsync]
@@ -387,14 +501,23 @@ export function useBrokexTransactions() {
     async (amountUsdc: number) => {
       if (!address) throw new Error("Connect wallet first");
       const assetsRaw = parseUnits(amountUsdc.toFixed(6), 6);
-      return runContractWrite(null, BigInt(0), () =>
-        writeContractAsync({
+      return runContractWrite(
+        null,
+        BigInt(0),
+        {
           address: BROKEX_CONTRACTS.vault,
           abi: BROKEX_VAULT_ABI,
           functionName: "withdraw",
-          args: [assetsRaw, address, address],
-          chainId: BROKEX_CHAIN_ID,
-        })
+          args: [assetsRaw, address, address] as const,
+        },
+        () =>
+          writeContractAsync({
+            address: BROKEX_CONTRACTS.vault,
+            abi: BROKEX_VAULT_ABI,
+            functionName: "withdraw",
+            args: [assetsRaw, address, address],
+            chainId: BROKEX_CHAIN_ID,
+          })
       );
     },
     [address, runContractWrite, writeContractAsync]
@@ -404,14 +527,23 @@ export function useBrokexTransactions() {
     async (shares: number) => {
       if (!address) throw new Error("Connect wallet first");
       const sharesRaw = parseUnits(shares.toFixed(9), 9);
-      return runContractWrite(null, BigInt(0), () =>
-        writeContractAsync({
+      return runContractWrite(
+        null,
+        BigInt(0),
+        {
           address: BROKEX_CONTRACTS.vault,
           abi: BROKEX_VAULT_ABI,
           functionName: "redeem",
-          args: [sharesRaw, address, address],
-          chainId: BROKEX_CHAIN_ID,
-        })
+          args: [sharesRaw, address, address] as const,
+        },
+        () =>
+          writeContractAsync({
+            address: BROKEX_CONTRACTS.vault,
+            abi: BROKEX_VAULT_ABI,
+            functionName: "redeem",
+            args: [sharesRaw, address, address],
+            chainId: BROKEX_CHAIN_ID,
+          })
       );
     },
     [address, runContractWrite, writeContractAsync]
@@ -420,14 +552,23 @@ export function useBrokexTransactions() {
   const requestRedeemVault = useCallback(
     async (shares: number) => {
       const sharesRaw = parseUnits(shares.toFixed(9), 9);
-      return runContractWrite(null, BigInt(0), () =>
-        writeContractAsync({
+      return runContractWrite(
+        null,
+        BigInt(0),
+        {
           address: BROKEX_CONTRACTS.vault,
           abi: BROKEX_VAULT_ABI,
           functionName: "requestRedeem",
-          args: [sharesRaw],
-          chainId: BROKEX_CHAIN_ID,
-        })
+          args: [sharesRaw] as const,
+        },
+        () =>
+          writeContractAsync({
+            address: BROKEX_CONTRACTS.vault,
+            abi: BROKEX_VAULT_ABI,
+            functionName: "requestRedeem",
+            args: [sharesRaw],
+            chainId: BROKEX_CHAIN_ID,
+          })
       );
     },
     [runContractWrite, writeContractAsync]
@@ -435,14 +576,23 @@ export function useBrokexTransactions() {
 
   const claimWithdrawalVault = useCallback(
     async () =>
-      runContractWrite(null, BigInt(0), () =>
-        writeContractAsync({
+      runContractWrite(
+        null,
+        BigInt(0),
+        {
           address: BROKEX_CONTRACTS.vault,
           abi: BROKEX_VAULT_ABI,
           functionName: "claimWithdrawal",
-          args: [],
-          chainId: BROKEX_CHAIN_ID,
-        })
+          args: [] as const,
+        },
+        () =>
+          writeContractAsync({
+            address: BROKEX_CONTRACTS.vault,
+            abi: BROKEX_VAULT_ABI,
+            functionName: "claimWithdrawal",
+            args: [],
+            chainId: BROKEX_CHAIN_ID,
+          })
       ),
     [runContractWrite, writeContractAsync]
   );

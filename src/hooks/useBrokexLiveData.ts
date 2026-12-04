@@ -2,6 +2,13 @@
 
 import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useReadContract, useReadContracts } from "wagmi";
+import {
+  BROKEX_CHAIN_ID,
+  BROKEX_CONTRACTS,
+  BROKEX_VAULT_ABI,
+  LONG_MANAGER_ABI,
+} from "../config/brokexContracts";
 import {
   BROKEX_WS_URL,
   brokexGet,
@@ -104,13 +111,159 @@ export interface ApiProtocolActivityResponse {
   }[];
 }
 
+export interface ApiVaultLiquidityResponse {
+  idleUsdc: string;
+  aaveSuppliedUsdc: string;
+  aaveStatus: "DISABLED" | "ENABLED";
+  fifoReservedUsdc: string;
+  availableForNewLongsUsdc: string;
+  utilizationBps: number;
+  longAprBps: number;
+}
+
+export interface ApiTradingAssetResponse {
+  symbol: string;
+  assetAddress: string | null;
+  brokexAvailable: boolean;
+  longEnabled: boolean;
+  shortEnabled: boolean;
+  config?: {
+    address: string;
+    symbol: string;
+    name: string;
+    assetDecimals: number;
+    pool: string;
+    chainlinkFeed: string;
+    maxDeviationBps: number;
+    minLeverageBps: number;
+    maxLongLeverageBps: number;
+    maxShortLeverageBps: number;
+    longMaxLtvBps: number;
+    longLiqLtvBps: number;
+    shortLiqMarginBps: number;
+    shortAprBps: number;
+    maxShortBorrowBps: number;
+    maxLiquidationSlippageBps: number;
+    active: boolean;
+    shortEnabled: boolean;
+    poolTickSpacing: number;
+    poolFee: number;
+  } | null;
+  riskPrice18: string | null;
+  inventory: {
+    totalLongShares: string;
+    totalBorrowedShares: string;
+    freePhysicalShares: string;
+  } | null;
+}
+
 export function useBrokexConfig() {
   return useQuery<ApiConfigResponse>({
     queryKey: ["brokex-config"],
     queryFn: () => brokexGet<ApiConfigResponse>("/api/v1/config"),
-    staleTime: 60_000,
-    refetchInterval: 120_000,
+    staleTime: 25_000,
+    refetchInterval: 30_000,
   });
+}
+
+export function useVaultLiquidityApi() {
+  const apiQuery = useQuery<ApiVaultLiquidityResponse>({
+    queryKey: ["brokex-vault-liquidity"],
+    queryFn: () =>
+      brokexGet<ApiVaultLiquidityResponse>("/api/v1/vault/liquidity"),
+    refetchInterval: 10_000,
+    staleTime: 6_000,
+  });
+
+  const onChainAvail = useReadContract({
+    address: BROKEX_CONTRACTS.vault,
+    abi: BROKEX_VAULT_ABI,
+    functionName: "availableLiquidityForNewLongs",
+    chainId: BROKEX_CHAIN_ID,
+    query: { refetchInterval: 12_000 },
+  });
+
+  const availableLiquidityUsdcRaw =
+    onChainAvail.data != null
+      ? onChainAvail.data
+      : apiQuery.data?.availableForNewLongsUsdc
+      ? BigInt(apiQuery.data.availableForNewLongsUsdc)
+      : 0n;
+
+  return {
+    ...apiQuery,
+    availableLiquidityUsdcRaw,
+  };
+}
+
+export function useTradingAssetApi(tokenSymbol: string, assetAddress: `0x${string}` | null) {
+  const apiQuery = useQuery<ApiTradingAssetResponse>({
+    queryKey: ["brokex-trading-asset", tokenSymbol],
+    queryFn: () =>
+      brokexGet<ApiTradingAssetResponse>(`/api/v1/trading/asset/${tokenSymbol}`),
+    refetchInterval: 12_000,
+    staleTime: 8_000,
+  });
+
+  const onChainReads = useReadContracts({
+    contracts: assetAddress
+      ? [
+          {
+            address: BROKEX_CONTRACTS.longManager,
+            abi: LONG_MANAGER_ABI,
+            functionName: "availableSharesForShort",
+            args: [assetAddress],
+            chainId: BROKEX_CHAIN_ID,
+          },
+          {
+            address: BROKEX_CONTRACTS.longManager,
+            abi: LONG_MANAGER_ABI,
+            functionName: "totalLongShares",
+            args: [assetAddress],
+            chainId: BROKEX_CHAIN_ID,
+          },
+          {
+            address: BROKEX_CONTRACTS.longManager,
+            abi: LONG_MANAGER_ABI,
+            functionName: "totalBorrowedShares",
+            args: [assetAddress],
+            chainId: BROKEX_CHAIN_ID,
+          },
+          {
+            address: BROKEX_CONTRACTS.longManager,
+            abi: LONG_MANAGER_ABI,
+            functionName: "pendingRecallShares",
+            args: [assetAddress],
+            chainId: BROKEX_CHAIN_ID,
+          },
+        ]
+      : [],
+    query: {
+      enabled: Boolean(assetAddress),
+      refetchInterval: 12_000,
+    },
+  });
+
+  const availableSharesForShortRaw = onChainReads.data?.[0]?.result ?? 0n;
+  const totalLongSharesRaw =
+    onChainReads.data?.[1]?.result ??
+    (apiQuery.data?.inventory?.totalLongShares
+      ? BigInt(apiQuery.data.inventory.totalLongShares)
+      : 0n);
+  const totalBorrowedSharesRaw =
+    onChainReads.data?.[2]?.result ??
+    (apiQuery.data?.inventory?.totalBorrowedShares
+      ? BigInt(apiQuery.data.inventory.totalBorrowedShares)
+      : 0n);
+  const pendingRecallSharesRaw = onChainReads.data?.[3]?.result ?? 0n;
+
+  return {
+    ...apiQuery,
+    availableSharesForShortRaw,
+    totalLongSharesRaw,
+    totalBorrowedSharesRaw,
+    pendingRecallSharesRaw,
+  };
 }
 
 export function useTradingOverview() {
@@ -283,6 +436,7 @@ export function useBrokexWebSocketSync() {
                 "liquidation:new",
                 "activity:new",
                 "market:pool:update",
+                "market:quote:update",
               ],
             })
           );
@@ -293,6 +447,7 @@ export function useBrokexWebSocketSync() {
             const topic = msg.topic ?? "";
             if (topic.startsWith("vault:") || topic.startsWith("fifo:")) {
               qc.invalidateQueries({ queryKey: ["brokex-vault-overview"] });
+              qc.invalidateQueries({ queryKey: ["brokex-vault-liquidity"] });
               qc.invalidateQueries({ queryKey: ["brokex-vault-balance-sheet"] });
               qc.invalidateQueries({ queryKey: ["brokex-fifo-overview"] });
               qc.invalidateQueries({ queryKey: ["brokex-fifo-queue"] });
@@ -303,13 +458,15 @@ export function useBrokexWebSocketSync() {
               topic.startsWith("liquidation:")
             ) {
               qc.invalidateQueries({ queryKey: ["brokex-trading-overview"] });
+              qc.invalidateQueries({ queryKey: ["brokex-trading-asset"] });
               qc.invalidateQueries({ queryKey: ["brokex-trading-positions"] });
               qc.invalidateQueries({ queryKey: ["brokex-trading-orders"] });
               qc.invalidateQueries({ queryKey: ["brokex-trading-history"] });
             }
-            if (topic === "market:pool:update") {
+            if (topic === "market:pool:update" || topic === "market:quote:update") {
               qc.invalidateQueries({ queryKey: ["brokex-assets"] });
               qc.invalidateQueries({ queryKey: ["brokex-market-data"] });
+              qc.invalidateQueries({ queryKey: ["brokex-trading-asset"] });
             }
             if (topic === "activity:new") {
               qc.invalidateQueries({ queryKey: ["brokex-protocol-activity"] });

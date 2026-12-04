@@ -3,6 +3,8 @@ import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { Providers } from "../components/Providers";
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://brokex.trade";
+
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
@@ -14,9 +16,42 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Brokex — Tokenized Equities Trading Terminal",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "Brokex — Tokenized Equities Trading Terminal",
+    template: "%s | Brokex",
+  },
   description:
-    "Brokex decentralized trading terminal for tokenized stocks on Base. Live Aerodrome liquidity, GeckoTerminal OHLCV, Chainlink Oracles & Yahoo Finance fundamentals.",
+    "Physical spot margin trading protocol for tokenized equities on Base. Real Aerodrome DEX liquidity, on-chain liquidation health, and Chainlink price validation.",
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon-32.png", sizes: "32x32", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  openGraph: {
+    type: "website",
+    siteName: "Brokex",
+    title: "Brokex — Tokenized Equities Trading Terminal",
+    description:
+      "Physical spot margin trading protocol for tokenized equities on Base.",
+    url: SITE_URL,
+    images: [
+      {
+        url: "/icon-32.png",
+        width: 32,
+        height: 32,
+        alt: "Brokex",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary",
+    title: "Brokex — Tokenized Equities Trading Terminal",
+    description:
+      "Physical spot margin trading protocol for tokenized equities on Base.",
+  },
 };
 
 export default function RootLayout({
@@ -24,6 +59,23 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        name: "Brokex",
+        url: SITE_URL,
+        logo: `${SITE_URL}/icon.svg`,
+      },
+      {
+        "@type": "WebSite",
+        name: "Brokex",
+        url: SITE_URL,
+      },
+    ],
+  };
+
   return (
     <html
       lang="en"
@@ -31,6 +83,10 @@ export default function RootLayout({
       className={`${inter.variable} ${jetbrainsMono.variable}`}
     >
       <body className="bg-[#15171b] text-[#e8e8e6] antialiased selection:bg-[#20b8cd]/30">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
         <Providers>{children}</Providers>
       </body>
     </html>

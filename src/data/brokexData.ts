@@ -48,6 +48,9 @@ export interface Position {
   tokenSymbol: string;
   side: TradeSide;
   shares: number;
+  rawShares?: bigint;
+  reservedCloseShares?: number;
+  rawDebtUsdc?: bigint;
   sizeUsd: number;
   collateralUsd: number;
   remainingCollateralUsd: number;
@@ -56,6 +59,7 @@ export interface Position {
   markPrice: number;
   liqPrice: number;
   liqDistancePct: number;
+  liquidatable?: boolean;
   pnlUsd: number;
   pnlPct: number;
   accruedInterestUsd: number;
