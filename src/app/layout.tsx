@@ -82,7 +82,7 @@ export default function RootLayout({
       data-color-scheme="dark"
       className={`${inter.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="bg-[#15171b] text-[#e8e8e6] antialiased selection:bg-[#20b8cd]/30">
+      <body className="bg-[#15171b] text-[#e8e8e6] antialiased selection:bg-white/15 selection:text-[#f1f3f5]">
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}

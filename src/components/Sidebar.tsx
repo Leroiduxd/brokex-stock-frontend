@@ -101,7 +101,7 @@ export function Sidebar() {
             {moreOpen && (
               <div className="absolute left-full top-0 ml-2.5 flex items-center gap-1 p-1.5 rounded-xl bg-[#1b1d21] border border-white/[0.08] shadow-xl z-50">
                 <a
-                  href="https://x.com"
+                  href="https://x.com/brokexfi"
                   target="_blank"
                   rel="noopener noreferrer"
                   title="Twitter / X"
@@ -112,7 +112,7 @@ export function Sidebar() {
                   </svg>
                 </a>
                 <a
-                  href="https://t.me"
+                  href="https://t.me/brokexfi"
                   target="_blank"
                   rel="noopener noreferrer"
                   title="Telegram"

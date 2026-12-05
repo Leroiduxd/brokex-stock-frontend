@@ -91,7 +91,7 @@ export function useAerodromeQuote(params: AerodromeQuoteParams) {
           insufficientLiquidity: result[0] === 0n,
         };
       } catch {
-        return { quotedShares: null, insufficientLiquidity: true };
+        return { quotedShares: null, insufficientLiquidity: false };
       }
     },
   });

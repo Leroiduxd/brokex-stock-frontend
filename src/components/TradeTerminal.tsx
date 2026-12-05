@@ -151,6 +151,7 @@ export function TradeTerminal({
     router.push(`/trade/${t.toLowerCase()}`);
   };
   const [timeframe, setTimeframe] = useState<ChartTimeframe>("1H");
+  const [chartType, setChartType] = useState<"area" | "candles">("area");
   const [activeTab, setActiveTab] = useState<TerminalTab>("Overview");
   const [tradeSubTab, setTradeSubTab] = useState<"Positions" | "Orders" | "History">(
     "Positions"
@@ -177,7 +178,7 @@ export function TradeTerminal({
   const configQuery = useBrokexConfig();
   const assetsQuery = useBrokexAssets();
   const dexQuery = useDexScreenerPool(asset.ticker);
-  const geckoQuery = useGeckoOhlcv(asset.ticker, timeframe);
+  const geckoQuery = useGeckoOhlcv(asset.ticker, timeframe, chartType);
   const oracleQuery = useChainlinkOracle(asset.ticker);
   const yahooQuery = useYahooStock(asset.ticker);
   const onChain = useOnChainBalances(asset.tokenAddress);
@@ -1115,6 +1116,8 @@ export function TradeTerminal({
                         asset={asset}
                         timeframe={timeframe}
                         onTimeframeChange={setTimeframe}
+                        chartType={chartType}
+                        onChartTypeChange={setChartType}
                         candles={geckoQuery.data}
                         candlesLoading={geckoQuery.isLoading}
                         candlesError={geckoQuery.isError}

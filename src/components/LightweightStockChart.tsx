@@ -108,6 +108,8 @@ interface LightweightStockChartProps {
   asset: TokenizedAssetConfig;
   timeframe: ChartTimeframe;
   onTimeframeChange: (tf: ChartTimeframe) => void;
+  chartType?: "area" | "candles";
+  onChartTypeChange?: (type: "area" | "candles") => void;
   candles: GeckoCandle[] | undefined;
   candlesLoading: boolean;
   candlesError: boolean;
@@ -121,6 +123,8 @@ export function LightweightStockChart({
   asset,
   timeframe,
   onTimeframeChange,
+  chartType: controlledChartType,
+  onChartTypeChange,
   candles,
   candlesLoading,
   candlesError,
@@ -129,7 +133,12 @@ export function LightweightStockChart({
   yahoo,
   totalSupply,
 }: LightweightStockChartProps) {
-  const [chartType, setChartType] = useState<"area" | "candles">("area");
+  const [internalChartType, setInternalChartType] = useState<"area" | "candles">("area");
+  const chartType = controlledChartType ?? internalChartType;
+  const setChartType = (next: "area" | "candles") => {
+    setInternalChartType(next);
+    onChartTypeChange?.(next);
+  };
   const [statsTab, setStatsTab] = useState<"onchain" | "equity">("onchain");
   const [hoverPrice, setHoverPrice] = useState<number | null>(null);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
@@ -257,7 +266,7 @@ export function LightweightStockChart({
           setHoverPrice(matched.close);
           setTooltip({
             candle: matched,
-            session: timeframe === "1D" ? null : getUsMarketSession(matched.time),
+            session: getUsMarketSession(matched.time),
             x: param.point.x,
             y: param.point.y,
           });
@@ -301,7 +310,7 @@ export function LightweightStockChart({
           setHoverPrice(matched.close);
           setTooltip({
             candle: matched,
-            session: timeframe === "1D" ? null : getUsMarketSession(matched.time),
+            session: getUsMarketSession(matched.time),
             x: param.point.x,
             y: param.point.y,
           });
@@ -319,7 +328,7 @@ export function LightweightStockChart({
     chartRef.current = chart;
 
     const computeClosedBands = () => {
-      if (timeframe === "1D") {
+      if (timeframe === "1D" && chartType === "candles") {
         setClosedBands([]);
         return;
       }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { formatUnits, parseUnits } from "viem";
 import type { TradeSide } from "./TradingDrawer";
@@ -189,6 +189,7 @@ export function OrderPanel({
   const [slippageBps, setSlippageBps] = useState<number>(100); // 1.00% default
   const [slippageOpen, setSlippageOpen] = useState(false);
   const [customSlippageInput, setCustomSlippageInput] = useState("1");
+  const slippageRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const saved = Number(window.localStorage.getItem("brokex_slippage_bps"));
@@ -198,6 +199,27 @@ export function OrderPanel({
       setCustomSlippageInput((clamped / 100).toString());
     }
   }, []);
+
+  useEffect(() => {
+    if (!slippageOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        slippageRef.current &&
+        !slippageRef.current.contains(e.target as Node)
+      ) {
+        setSlippageOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSlippageOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [slippageOpen]);
 
   const updateSlippageBps = (bps: number) => {
     const clamped = Math.min(2000, Math.max(10, Math.round(bps)));
@@ -561,7 +583,7 @@ export function OrderPanel({
   ];
 
   return (
-    <div className="rounded-xl bg-[#1b1d21] overflow-hidden">
+    <div className="rounded-xl bg-[#1b1d21]">
       <div className="p-3.5 space-y-3.5">
         {/* MARKET / LIMIT + Discreet BUY / SELL */}
         <div className="flex items-center justify-between gap-2">
@@ -727,89 +749,111 @@ export function OrderPanel({
 
         {/* Hairline Pre-Trade Summary */}
         <div className="divide-y divide-white/[0.06] border-t border-white/[0.07] pt-1">
-          {summaryRows.map((row) => (
-            <div
-              key={row.label}
-              className="flex items-center justify-between gap-2 py-[5px] text-[11.5px]"
-            >
-              <span className="text-[#e8e8e6]/55">{row.label}</span>
-              <span
-                className={`font-mono-num text-right ${
-                  row.tone === "danger"
-                    ? "text-[#db6973]"
-                    : row.tone === "positive"
-                    ? "text-[#549e55]"
-                    : row.highlight
-                    ? "text-[#f1f3f5] font-medium"
-                    : "text-[#e8e8e6]"
-                }`}
+          {summaryRows.map((row, idx) => {
+            const isFeeRow = idx === summaryRows.length - 1;
+            return (
+              <div
+                key={row.label}
+                className="flex items-center justify-between gap-2 py-[5px] text-[11.5px]"
               >
-                {row.value}
-              </span>
-            </div>
-          ))}
-          <div className="py-[5px] text-[11.5px] space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[#e8e8e6]/55">Slippage</span>
-              <button
-                type="button"
-                onClick={() => setSlippageOpen((v) => !v)}
-                aria-label="Slippage settings"
-                className="font-mono-num text-[#e8e8e6]/80 hover:text-[#f1f3f5] border-b border-dashed border-white/25 transition-colors cursor-pointer leading-tight"
-              >
-                {(slippageBps / 100).toFixed(1)}%
-              </button>
-            </div>
-            {slippageOpen && (
-              <div className="grid grid-cols-4 gap-1 rounded-md bg-[#15171b] p-0.5">
-                {[50, 100, 200].map((bps) => (
-                  <button
-                    key={bps}
-                    type="button"
-                    onClick={() => {
-                      updateSlippageBps(bps);
-                      setSlippageOpen(false);
-                    }}
-                    className={`h-[24px] rounded text-[10.5px] font-mono-num transition-colors cursor-pointer ${
-                      slippageBps === bps
-                        ? "bg-[#27292d] text-[#f1f3f5]"
-                        : "text-[#e8e8e6]/50 hover:text-[#e8e8e6]"
-                    }`}
+                {isFeeRow ? (
+                  <div
+                    className="flex items-center gap-1.5 text-[#e8e8e6]/55 relative"
+                    ref={slippageRef}
                   >
-                    {(bps / 100).toFixed(1)}%
-                  </button>
-                ))}
-                <div className="relative flex items-center">
-                  <input
-                    type="number"
-                    min="0.1"
-                    max="20"
-                    step="0.1"
-                    value={customSlippageInput}
-                    onChange={(e) => {
-                      setCustomSlippageInput(e.target.value);
-                      const num = Number(e.target.value);
-                      if (Number.isFinite(num) && num >= 0.1 && num <= 20) {
-                        const bps = Math.round(num * 100);
-                        setSlippageBps(bps);
-                        if (typeof window !== "undefined") {
-                          window.localStorage.setItem(
-                            "brokex_slippage_bps",
-                            String(bps)
-                          );
-                        }
-                      }
-                    }}
-                    className="w-full h-[24px] px-1.5 pr-3.5 rounded bg-[#1b1d21] border border-white/[0.08] focus:border-white/[0.25] font-mono-num text-[10.5px] text-[#f1f3f5] text-right focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                    aria-label="Custom slippage percent"
-                  />
-                  <span className="pointer-events-none absolute right-1.5 text-[10px] font-mono-num text-[#e8e8e6]/45">
-                    %
-                  </span>
-                </div>
+                    <span>{row.label}</span>
+                    <span className="text-[#e8e8e6]/25">·</span>
+                    <button
+                      type="button"
+                      onClick={() => setSlippageOpen((v) => !v)}
+                      aria-label="Slippage settings"
+                      title={`Max slippage: ${(slippageBps / 100).toFixed(1)}%`}
+                      className={`font-mono-num text-[10.5px] transition-colors cursor-pointer border-b border-dashed ${
+                        slippageOpen
+                          ? "text-[#f1f3f5] border-white/40"
+                          : "text-[#e8e8e6]/45 hover:text-[#e8e8e6]/80 border-white/15"
+                      }`}
+                    >
+                      Slip {(slippageBps / 100).toFixed(1)}%
+                    </button>
+
+                    {slippageOpen && (
+                      <div className="absolute left-0 bottom-full mb-1.5 z-30 w-48 rounded-lg bg-[#15171b] border border-white/[0.1] p-2 shadow-xl space-y-1.5">
+                        <div className="flex items-center justify-between text-[10.5px] px-0.5">
+                          <span className="text-[#e8e8e6]/55">Max Slippage</span>
+                          <span className="font-mono-num text-[#f1f3f5]">
+                            {(slippageBps / 100).toFixed(1)}%
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-4 gap-1">
+                          {[50, 100, 200].map((bps) => (
+                            <button
+                              key={bps}
+                              type="button"
+                              onClick={() => {
+                                updateSlippageBps(bps);
+                                setSlippageOpen(false);
+                              }}
+                              className={`h-[24px] rounded text-[10px] font-mono-num transition-colors cursor-pointer ${
+                                slippageBps === bps
+                                  ? "bg-[#27292d] text-[#f1f3f5]"
+                                  : "bg-[#1b1d21] text-[#e8e8e6]/55 hover:text-[#e8e8e6]"
+                              }`}
+                            >
+                              {(bps / 100).toFixed(1)}%
+                            </button>
+                          ))}
+                          <div className="relative flex items-center">
+                            <input
+                              type="number"
+                              min="0.1"
+                              max="20"
+                              step="0.1"
+                              value={customSlippageInput}
+                              onChange={(e) => {
+                                setCustomSlippageInput(e.target.value);
+                                const num = Number(e.target.value);
+                                if (Number.isFinite(num) && num >= 0.1 && num <= 20) {
+                                  const bps = Math.round(num * 100);
+                                  setSlippageBps(bps);
+                                  if (typeof window !== "undefined") {
+                                    window.localStorage.setItem(
+                                      "brokex_slippage_bps",
+                                      String(bps)
+                                    );
+                                  }
+                                }
+                              }}
+                              className="w-full h-[24px] px-1 pr-3 rounded bg-[#1b1d21] border border-white/[0.08] focus:border-white/[0.25] font-mono-num text-[10px] text-[#f1f3f5] text-right focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                              aria-label="Custom slippage percent"
+                            />
+                            <span className="pointer-events-none absolute right-1 text-[9.5px] font-mono-num text-[#e8e8e6]/40">
+                              %
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <span className="text-[#e8e8e6]/55">{row.label}</span>
+                )}
+                <span
+                  className={`font-mono-num text-right ${
+                    row.tone === "danger"
+                      ? "text-[#db6973]"
+                      : row.tone === "positive"
+                      ? "text-[#549e55]"
+                      : row.highlight
+                      ? "text-[#f1f3f5] font-medium"
+                      : "text-[#e8e8e6]"
+                  }`}
+                >
+                  {row.value}
+                </span>
               </div>
-            )}
-          </div>
+            );
+          })}
         </div>
 
         {orderType === "Limit" && (

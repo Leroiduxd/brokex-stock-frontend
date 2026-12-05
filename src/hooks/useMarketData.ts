@@ -398,7 +398,11 @@ function aggregate4hFrom1h(candles1h: GeckoCandle[]): GeckoCandle[] {
     }));
 }
 
-export function useGeckoOhlcv(ticker: SupportedTicker, timeframe: ChartTimeframe) {
+export function useGeckoOhlcv(
+  ticker: SupportedTicker,
+  timeframe: ChartTimeframe,
+  chartType: "area" | "candles" = "candles"
+) {
   const md = useBrokexMarketData(ticker);
 
   const data: GeckoCandle[] | undefined = useMemo(() => {
@@ -456,10 +460,21 @@ export function useGeckoOhlcv(ticker: SupportedTicker, timeframe: ChartTimeframe
         return gt1h.length > 0 ? gt1h : yh5m;
       case "4H":
         return gt1h.length > 0 ? aggregate4hFrom1h(gt1h) : yh1d;
-      case "1D":
+      case "1D": {
+        if (chartType === "area") {
+          const intraday =
+            gt15m.length > 0 ? gt15m : yh5m.length > 0 ? yh5m : gt1h;
+          if (intraday.length > 0) {
+            const latestTs = intraday[intraday.length - 1].time;
+            const oneDayAgo = latestTs - 86_400;
+            const daySlice = intraday.filter((c) => c.time >= oneDayAgo);
+            return daySlice.length >= 6 ? daySlice : intraday.slice(-96);
+          }
+        }
         return yh1d.length > 0 ? yh1d : gt1h;
+      }
     }
-  }, [md.data, timeframe]);
+  }, [md.data, timeframe, chartType]);
 
   return {
     data,
