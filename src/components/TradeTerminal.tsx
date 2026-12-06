@@ -1007,17 +1007,17 @@ export function TradeTerminal({
 
         <main
           key={selectedSymbol}
-          className="flex-1 w-full max-w-[1300px] mx-auto px-6 lg:px-8 pt-5 pb-8"
+          className="flex-1 w-full max-w-[1300px] mx-auto px-2.5 md:px-6 lg:px-8 pt-4 md:pt-5 pb-8"
         >
           {/* Asset Header + Sober Long | Buy & Short | Sell */}
-          <div className="flex flex-wrap items-center justify-between gap-4 animate-reveal-1">
-            <div className="flex items-center gap-3 pl-[17px]">
+          <div className="flex items-center justify-between gap-2 md:gap-4 pl-0 md:pl-[17px] animate-reveal-1">
+            <div className="flex items-center gap-2.5 md:gap-3 min-w-0 flex-1">
               <AssetIcon symbol={asset.ticker} />
-              <div>
-                <h1 className="text-[22px] font-semibold tracking-tight leading-snug text-[#f1f3f5]">
+              <div className="min-w-0">
+                <h1 className="text-[17px] md:text-[22px] font-semibold tracking-tight leading-snug text-[#f1f3f5] truncate">
                   {yahooQuery.data?.profile?.longName ?? asset.companyName}
                 </h1>
-                <div className="text-[11.5px] text-[#dbdee3]/50 mt-0.5 flex items-center gap-1.5">
+                <div className="text-[11px] md:text-[11.5px] text-[#dbdee3]/50 mt-0.5 flex items-center gap-1.5 truncate">
                   <span>{asset.ticker}</span>
                   <span>·</span>
                   <span>{asset.exchange}</span>
@@ -1027,13 +1027,18 @@ export function TradeTerminal({
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="shrink-0 flex flex-col gap-1 md:flex-row md:items-center md:gap-2">
               <button
                 type="button"
                 disabled={!longEnabled}
-                onClick={() => setDrawerSide("long")}
+                onClick={() => {
+                  setDrawerSide("long");
+                  document
+                    .getElementById("order-panel")
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
                 title={!longEnabled ? "LONG disabled on this analytics market" : "Open LONG"}
-                className={`inline-flex items-center justify-center px-4 h-[34px] rounded-lg text-[13px] font-medium tracking-[-0.01em] bg-[#549e55] text-[#f3f5f4] transition-all ${
+                className={`inline-flex items-center justify-center px-3.5 h-[30px] md:px-4 md:h-[34px] rounded-lg text-[12px] md:text-[13px] font-medium tracking-[-0.01em] bg-[#549e55] text-[#f3f5f4] transition-all whitespace-nowrap ${
                   !longEnabled
                     ? "opacity-35 cursor-not-allowed"
                     : drawerSide === "long"
@@ -1042,15 +1047,20 @@ export function TradeTerminal({
                 }`}
               >
                 <span>Long</span>
-                <span className="mx-1.5 text-white/35 font-normal">|</span>
+                <span className="mx-1 md:mx-1.5 text-white/35 font-normal">|</span>
                 <span>Buy</span>
               </button>
               <button
                 type="button"
                 disabled={!shortEnabled}
-                onClick={() => setDrawerSide("short")}
+                onClick={() => {
+                  setDrawerSide("short");
+                  document
+                    .getElementById("order-panel")
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
                 title={!shortEnabled ? "SHORT disabled at launch" : "Open SHORT"}
-                className={`inline-flex items-center justify-center px-4 h-[34px] rounded-lg text-[13px] font-medium tracking-[-0.01em] bg-[#db6973] text-[#f5f3f3] transition-all ${
+                className={`inline-flex items-center justify-center px-3.5 h-[30px] md:px-4 md:h-[34px] rounded-lg text-[12px] md:text-[13px] font-medium tracking-[-0.01em] bg-[#db6973] text-[#f5f3f3] transition-all whitespace-nowrap ${
                   !shortEnabled
                     ? "opacity-30 cursor-not-allowed"
                     : drawerSide === "short"
@@ -1059,14 +1069,14 @@ export function TradeTerminal({
                 }`}
               >
                 <span>Short</span>
-                <span className="mx-1.5 text-white/35 font-normal">|</span>
+                <span className="mx-1 md:mx-1.5 text-white/35 font-normal">|</span>
                 <span>Sell</span>
               </button>
             </div>
           </div>
 
           {/* Navigation Tabs with Sliding Underline */}
-          <div className="relative mt-5 border-b border-[#dbdee3]/[0.08] flex items-center gap-5 overflow-x-auto pl-[17px] animate-reveal-2">
+          <div className="relative mt-4 md:mt-5 border-b border-[#dbdee3]/[0.08] flex items-center gap-5 overflow-x-auto pl-0 md:pl-[17px] animate-reveal-2">
             {TABS.map((tab) => (
               <button
                 key={tab}
@@ -1127,7 +1137,7 @@ export function TradeTerminal({
                         totalSupply={onChain.totalSupply}
                       />
                     </div>
-                    <div className="animate-reveal-4">{renderTradePanel()}</div>
+                    <div className="animate-reveal-4 hidden md:block">{renderTradePanel()}</div>
                   </div>
                 )}
 
@@ -1166,7 +1176,7 @@ export function TradeTerminal({
                   : undefined
               }
             >
-              <div className="animate-reveal-4">
+              <div id="order-panel" className="animate-reveal-4 scroll-mt-14">
                 {(() => {
                   const existingLongPos = positions.find(
                     (p) => p.symbol === asset.ticker && p.side === "long"

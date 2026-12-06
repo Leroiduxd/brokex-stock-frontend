@@ -477,8 +477,8 @@ export function LightweightStockChart({
 
   return (
     <section className="rounded-xl bg-[#1b1d21] overflow-hidden">
-      {/* Top 2-Column Price Strip: On-Chain Pool (DexScreener) | Chainlink Reference */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-white/[0.07] border-b border-white/[0.07]">
+      {/* Top 2-Column Price Strip: On-Chain Pool (DexScreener) | Chainlink Reference (Desktop only) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 md:divide-x divide-white/[0.07] border-b border-white/[0.07]">
         <div className="px-4 py-2.5">
           <div className="flex items-baseline gap-2.5 flex-wrap font-mono-num">
             <span className="text-[16px] font-medium text-[#e8e8e6]">
@@ -507,7 +507,7 @@ export function LightweightStockChart({
           </p>
         </div>
 
-        <div className="px-4 py-2.5">
+        <div className="px-4 py-2.5 hidden md:block">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-baseline gap-2.5 font-mono-num">
               <span className="text-[16px] font-medium text-[#e8e8e6]">
