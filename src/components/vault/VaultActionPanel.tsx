@@ -367,19 +367,16 @@ export function VaultActionPanel({
         </div>
       )}
 
-      {(txHash || txError) && (
+      {txHash && (
         <div className="text-[11px] font-mono-num">
-          {txError && <p className="text-[#db6973] break-words">{txError}</p>}
-          {txHash && (
-            <a
-              href={`https://basescan.org/tx/${txHash}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[#549e55] hover:underline"
-            >
-              Tx: {txHash.slice(0, 10)}…{txHash.slice(-6)} ↗
-            </a>
-          )}
+          <a
+            href={`https://basescan.org/tx/${txHash}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[#549e55] hover:underline"
+          >
+            Tx: {txHash.slice(0, 10)}…{txHash.slice(-6)} ↗
+          </a>
         </div>
       )}
     </div>

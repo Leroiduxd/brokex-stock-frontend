@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { fmtPct, fmtShares, fmtUsd, type VaultSummary } from "../../data/vaultData";
@@ -9,9 +10,11 @@ import { MetricTooltip } from "./VaultMetricPrimitives";
 export function VaultOverviewV2({
   summary,
   onOpenAssets,
+  mobileActionSlot,
 }: {
   summary: VaultSummary;
   onOpenAssets: () => void;
+  mobileActionSlot?: ReactNode;
 }) {
   const [showFormula, setShowFormula] = useState(false);
 
@@ -27,6 +30,11 @@ export function VaultOverviewV2({
     <div className="space-y-5">
       {/* Main Interactive Chart */}
       <VaultChart summary={summary} />
+
+      {/* Mobile Deposit / Withdraw right below the chart */}
+      {mobileActionSlot && (
+        <div className="xl:hidden">{mobileActionSlot}</div>
+      )}
 
       {/* A. Main KPI Strip */}
       <section className="rounded-xl bg-[#1b1d21] overflow-hidden">

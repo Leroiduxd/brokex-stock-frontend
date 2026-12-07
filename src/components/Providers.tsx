@@ -6,6 +6,7 @@ import { WagmiProvider } from "wagmi";
 import { RainbowKitProvider, darkTheme } from "@rainbow-me/rainbowkit";
 import "@rainbow-me/rainbowkit/styles.css";
 import { wagmiConfig } from "../lib/wagmi";
+import { TxNotificationHost } from "./TxNotificationHost";
 
 export function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(
@@ -32,6 +33,7 @@ export function Providers({ children }: { children: ReactNode }) {
           })}
         >
           {children}
+          <TxNotificationHost />
         </RainbowKitProvider>
       </QueryClientProvider>
     </WagmiProvider>

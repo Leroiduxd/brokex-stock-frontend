@@ -162,12 +162,27 @@ export function TradeTerminal({
 
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [indicator, setIndicator] = useState<{ left: number; width: number }>({
-    left: 17,
+    left: 0,
     width: 58,
   });
 
   const leftColRef = useRef<HTMLDivElement>(null);
   const rightColRef = useRef<HTMLDivElement>(null);
+  const orderPanelRef = useRef<HTMLDivElement>(null);
+  const [isOrderPanelVisible, setIsOrderPanelVisible] = useState(false);
+
+  useEffect(() => {
+    const el = orderPanelRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsOrderPanelVisible(entry.isIntersecting);
+      },
+      { threshold: 0.15 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [selectedSymbol]);
   const [stickyState, setStickyState] = useState<{
     target: "left" | "right" | "none";
     top: number;
@@ -455,11 +470,20 @@ export function TradeTerminal({
   ]);
 
   useEffect(() => {
-    const el = tabRefs.current[activeTab];
-    if (el) {
-      setIndicator({ left: el.offsetLeft, width: el.offsetWidth });
-    }
-  }, [activeTab, positions.length, orders.length]);
+    const updateIndicator = () => {
+      const el = tabRefs.current[activeTab];
+      if (el) {
+        setIndicator({ left: el.offsetLeft, width: el.offsetWidth });
+      }
+    };
+    updateIndicator();
+    const raf = requestAnimationFrame(updateIndicator);
+    window.addEventListener("resize", updateIndicator);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", updateIndicator);
+    };
+  }, [activeTab, selectedSymbol, positions.length, orders.length]);
 
   const handleOrderPanelSubmit = async ({
     side,
@@ -1007,7 +1031,7 @@ export function TradeTerminal({
 
         <main
           key={selectedSymbol}
-          className="flex-1 w-full max-w-[1300px] mx-auto px-2.5 md:px-6 lg:px-8 pt-4 md:pt-5 pb-8"
+          className="flex-1 w-full max-w-[1300px] mx-auto px-2.5 md:px-6 lg:px-8 pt-4 md:pt-5 pb-20 md:pb-8"
         >
           {/* Asset Header + Sober Long | Buy & Short | Sell */}
           <div className="flex items-center justify-between gap-2 md:gap-4 pl-0 md:pl-[17px] animate-reveal-1">
@@ -1027,7 +1051,7 @@ export function TradeTerminal({
               </div>
             </div>
 
-            <div className="shrink-0 flex flex-col gap-1 md:flex-row md:items-center md:gap-2">
+            <div className="hidden md:flex items-center gap-2">
               <button
                 type="button"
                 disabled={!longEnabled}
@@ -1176,7 +1200,11 @@ export function TradeTerminal({
                   : undefined
               }
             >
-              <div id="order-panel" className="animate-reveal-4 scroll-mt-14">
+              <div
+                id="order-panel"
+                ref={orderPanelRef}
+                className="animate-reveal-4 scroll-mt-14"
+              >
                 {(() => {
                   const existingLongPos = positions.find(
                     (p) => p.symbol === asset.ticker && p.side === "long"
@@ -1230,6 +1258,54 @@ export function TradeTerminal({
             </div>
           </div>
         </main>
+      </div>
+
+      {/* Mobile Floating Long / Short Buttons (no background bar, 100% opaque buttons) */}
+      <div
+        className={`md:hidden fixed bottom-3 left-2.5 right-2.5 z-30 grid grid-cols-2 gap-2.5 bg-transparent transition-all duration-200 ${
+          isOrderPanelVisible
+            ? "opacity-0 pointer-events-none translate-y-3"
+            : "opacity-100 translate-y-0"
+        }`}
+      >
+        <button
+          type="button"
+          disabled={!longEnabled}
+          onClick={() => {
+            setDrawerSide("long");
+            document
+              .getElementById("order-panel")
+              ?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }}
+          className={`h-[42px] rounded-xl text-[13px] font-medium shadow-[0_8px_24px_rgba(0,0,0,0.6)] flex items-center justify-center transition-transform ${
+            !longEnabled
+              ? "bg-[#2e4a30] text-[#c8d8c9] cursor-not-allowed"
+              : "bg-[#549e55] text-[#f3f5f4] active:scale-[0.98] cursor-pointer"
+          }`}
+        >
+          <span>Long</span>
+          <span className="mx-1.5 text-white/40 font-normal">|</span>
+          <span>Buy</span>
+        </button>
+        <button
+          type="button"
+          disabled={!shortEnabled}
+          onClick={() => {
+            setDrawerSide("short");
+            document
+              .getElementById("order-panel")
+              ?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }}
+          className={`h-[42px] rounded-xl text-[13px] font-medium shadow-[0_8px_24px_rgba(0,0,0,0.6)] flex items-center justify-center transition-transform ${
+            !shortEnabled
+              ? "bg-[#5a2f34] text-[#e6c7ca] cursor-not-allowed"
+              : "bg-[#db6973] text-[#f5f3f3] active:scale-[0.98] cursor-pointer"
+          }`}
+        >
+          <span>Short</span>
+          <span className="mx-1.5 text-white/40 font-normal">|</span>
+          <span>Sell</span>
+        </button>
       </div>
 
       <TradingDrawer

@@ -19,6 +19,10 @@ import {
   ERC20_ABI,
   type OrderTypeCode,
 } from "../config/brokexContracts";
+import {
+  emitTxNotification,
+  parseBrokexTxError,
+} from "../lib/txNotifications";
 
 export type TxStage =
   | "idle"
@@ -114,6 +118,11 @@ export function useBrokexTransactions() {
           await publicClient.waitForTransactionReceipt({ hash });
         }
         setStage("success");
+        emitTxNotification({
+          type: "success",
+          title: "Transaction confirmed",
+          txHash: hash,
+        });
         qc.invalidateQueries({ queryKey: ["brokex-trading-overview"] });
         qc.invalidateQueries({ queryKey: ["brokex-trading-asset"] });
         qc.invalidateQueries({ queryKey: ["brokex-trading-positions"] });
@@ -127,10 +136,14 @@ export function useBrokexTransactions() {
         qc.invalidateQueries({ queryKey: ["brokex-protocol-activity"] });
         return hash;
       } catch (err) {
-        const message =
-          err instanceof Error ? err.message : "Transaction rejected or failed";
-        setErrorMsg(message);
+        const parsed = parseBrokexTxError(err);
+        setErrorMsg(parsed.message);
         setStage("error");
+        emitTxNotification({
+          type: "error",
+          title: parsed.title,
+          message: parsed.message,
+        });
         throw err;
       }
     },

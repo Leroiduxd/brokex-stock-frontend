@@ -85,7 +85,7 @@ export default function VaultPage() {
 
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [indicator, setIndicator] = useState<{ left: number; width: number }>({
-    left: 17,
+    left: 0,
     width: 58,
   });
 
@@ -177,10 +177,19 @@ export default function VaultPage() {
   }, [activeTab]);
 
   useEffect(() => {
-    const el = tabRefs.current[activeTab];
-    if (el) {
-      setIndicator({ left: el.offsetLeft, width: el.offsetWidth });
-    }
+    const updateIndicator = () => {
+      const el = tabRefs.current[activeTab];
+      if (el) {
+        setIndicator({ left: el.offsetLeft, width: el.offsetWidth });
+      }
+    };
+    updateIndicator();
+    const raf = requestAnimationFrame(updateIndicator);
+    window.addEventListener("resize", updateIndicator);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", updateIndicator);
+    };
   }, [activeTab]);
 
   // Map live Brokex API VaultOverview -> VaultSummary
@@ -545,10 +554,10 @@ export default function VaultPage() {
           isConnected={onChain.isConnected}
         />
 
-        <main className="flex-1 w-full max-w-[1300px] mx-auto px-6 lg:px-8 pt-5 pb-10">
-          {/* Vault Header + Deposit / Withdraw */}
+        <main className="flex-1 w-full max-w-[1300px] mx-auto px-2.5 md:px-6 lg:px-8 pt-4 md:pt-5 pb-10">
+          {/* Vault Header + Deposit / Withdraw (Desktop only) */}
           <div className="flex flex-wrap items-center justify-between gap-4 animate-reveal-1">
-            <div className="flex items-center gap-3 pl-[17px]">
+            <div className="flex items-center gap-2.5 md:gap-3 pl-0 md:pl-[17px]">
               <div className="w-10 h-10 rounded-lg bg-white flex items-center justify-center shrink-0">
                 <svg
                   viewBox="96 96 320 320"
@@ -564,20 +573,20 @@ export default function VaultPage() {
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h1 className="text-[22px] font-semibold tracking-tight leading-snug text-[#f1f3f5]">
+                  <h1 className="text-[18px] md:text-[22px] font-semibold tracking-tight leading-snug text-[#f1f3f5]">
                     Vault
                   </h1>
                   <span className="px-2 py-0.5 rounded text-[10.5px] font-mono-num bg-white/[0.05] border border-white/[0.08] text-[#e8e8e6]/65">
                     ERC-4626 · brkUSDC
                   </span>
                 </div>
-                <div className="text-[11.5px] text-[#dbdee3]/50 mt-0.5">
+                <div className="text-[10px] leading-snug md:text-[11.5px] text-[#dbdee3]/50 mt-0.5">
                   Institutional liquidity &amp; balance-sheet transparency for BrokexVault on Base.
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="hidden md:flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => openVaultDrawer("deposit")}
@@ -596,7 +605,7 @@ export default function VaultPage() {
           </div>
 
           {/* 6 Primary Navigation Tabs */}
-          <div className="relative mt-5 border-b border-[#dbdee3]/[0.08] flex items-center gap-5 overflow-x-auto pl-[17px] animate-reveal-2">
+          <div className="relative mt-4 md:mt-5 border-b border-[#dbdee3]/[0.08] flex items-center gap-5 overflow-x-auto no-scrollbar pl-0 md:pl-[17px] animate-reveal-2">
             {VAULT_TABS.map((tab) => (
               <button
                 key={tab}
@@ -638,6 +647,25 @@ export default function VaultPage() {
                   <VaultOverviewV2
                     summary={summary}
                     onOpenAssets={() => setActiveTab("Assets")}
+                    mobileActionSlot={
+                      <VaultActionPanel
+                        summary={summary}
+                        usdcBalance={onChain.usdcBalance}
+                        lpBalance={onChain.lpBalance}
+                        maxInstantWithdrawUsdc={maxInstantWithdrawUsdc}
+                        claimableUsdc={claimableUsdc}
+                        isConnected={onChain.isConnected}
+                        txStage={tx.stage}
+                        txHash={tx.txHash}
+                        txError={tx.errorMsg}
+                        onDeposit={handleDeposit}
+                        onMint={handleMint}
+                        onWithdrawInstant={handleWithdrawInstant}
+                        onRedeemInstant={handleRedeemInstant}
+                        onRequestWithdrawal={handleRequestWithdrawal}
+                        onClaimWithdrawal={handleClaimWithdrawal}
+                      />
+                    }
                   />
                 )}
 
@@ -680,7 +708,7 @@ export default function VaultPage() {
                   : undefined
               }
             >
-              <div className="animate-reveal-3">
+              <div className="animate-reveal-3 hidden xl:block">
                 <VaultActionPanel
                   summary={summary}
                   usdcBalance={onChain.usdcBalance}

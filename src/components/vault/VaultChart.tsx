@@ -227,41 +227,43 @@ export function VaultChart({ summary }: VaultChartProps) {
 
   return (
     <section className="rounded-xl bg-[#1b1d21] overflow-hidden">
-      {/* Top 2-Column Highlight Strip: exact same font & sizing as Trading page */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-white/[0.07] border-b border-white/[0.07]">
-        <div className="px-4 py-2.5">
-          <div className="flex items-baseline gap-2.5 flex-wrap font-mono-num">
-            <span className="text-[16px] font-medium text-[#e8e8e6]">
-              {activeHeadline}
-            </span>
-            {mode === "LP Price" && (
-              <span className="inline-flex items-center gap-0.5 text-[13px] font-medium text-[#549e55]">
-                <ArrowUpRight className="w-3.5 h-3.5" />
-                <span>+{summary.lpPriceChange30dPct.toFixed(2)}% (30D)</span>
+      {/* Top 2-Column Highlight Strip: horizontal swipe on mobile (no scrollbar), 2-col grid on PC */}
+      <div className="overflow-x-auto no-scrollbar border-b border-white/[0.07]">
+        <div className="flex md:grid md:grid-cols-2 divide-x divide-white/[0.07] min-w-max md:min-w-0">
+          <div className="px-4 py-2.5 shrink-0 md:shrink">
+            <div className="flex items-baseline gap-2.5 flex-wrap font-mono-num">
+              <span className="text-[16px] font-medium text-[#e8e8e6]">
+                {activeHeadline}
               </span>
-            )}
+              {mode === "LP Price" && (
+                <span className="inline-flex items-center gap-0.5 text-[13px] font-medium text-[#549e55]">
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                  <span>+{summary.lpPriceChange30dPct.toFixed(2)}% (30D)</span>
+                </span>
+              )}
+            </div>
+            <p className="font-sans font-normal text-[11px] text-[#e8e8e6]/45 mt-0.5 whitespace-nowrap">
+              {mode === "LP Price"
+                ? "brkUSDC Index Price · Base Vault"
+                : mode === "Utilization"
+                ? "Active Open Interest / Vault TVL"
+                : "Total Value Locked (USDC)"}
+            </p>
           </div>
-          <p className="font-sans font-normal text-[11px] text-[#e8e8e6]/45 mt-0.5">
-            {mode === "LP Price"
-              ? "brkUSDC Index Price · Base Vault"
-              : mode === "Utilization"
-              ? "Active Open Interest / Vault TVL"
-              : "Total Value Locked (USDC)"}
-          </p>
-        </div>
 
-        <div className="px-4 py-2.5">
-          <div className="flex items-baseline gap-2.5 flex-wrap">
-            <span className="text-[16px] font-medium font-mono-num text-[#e8e8e6]">
-              {summary.apyPct.toFixed(2)}%
-            </span>
-            <span className="font-sans font-normal text-[12px] text-[#e8e8e6]/50">
-              +{summary.cumulativeReturnPct.toFixed(2)}% cumulative
-            </span>
+          <div className="px-4 py-2.5 shrink-0 md:shrink">
+            <div className="flex items-baseline gap-2.5 flex-wrap">
+              <span className="text-[16px] font-medium font-mono-num text-[#e8e8e6]">
+                {summary.apyPct.toFixed(2)}%
+              </span>
+              <span className="font-sans font-normal text-[12px] text-[#e8e8e6]/50 whitespace-nowrap">
+                +{summary.cumulativeReturnPct.toFixed(2)}% cumulative
+              </span>
+            </div>
+            <p className="font-sans font-normal text-[11px] text-[#e8e8e6]/45 mt-0.5 whitespace-nowrap">
+              Estimated Yield · Fees &amp; PnL Share
+            </p>
           </div>
-          <p className="font-sans font-normal text-[11px] text-[#e8e8e6]/45 mt-0.5">
-            Estimated Yield · Fees &amp; PnL Share
-          </p>
         </div>
       </div>
 
@@ -331,9 +333,9 @@ export function VaultChart({ summary }: VaultChartProps) {
         </div>
       </div>
 
-      {/* Attached 3x3 Stats Table (40% per column = 120% width, horizontal scroll with hidden scrollbar) */}
+      {/* Attached 3x3 Stats Table (60% per column on mobile = 180%, 40% on PC = 120%, hidden scrollbar) */}
       <div className="border-t border-white/[0.07] overflow-x-auto no-scrollbar">
-        <div className="bg-white/[0.06] grid grid-cols-3 gap-px w-[120%]">
+        <div className="bg-white/[0.06] grid grid-cols-3 gap-px w-[180%] md:w-[120%]">
           {secondaryRows.map((row) => (
             <div
               key={row.label}
