@@ -257,9 +257,35 @@ export default function VaultPage() {
   }, [vaultOvQuery.data, vaultPerfQuery.data, fifoOvQuery.data]);
 
   // Map registered Vault assets + live trading overview
+  const symbolByAddress = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const a of vaultAssetsQuery.data?.registeredAssets ?? []) {
+      if (a.address && a.symbol) {
+        map.set(a.address.toLowerCase(), a.symbol);
+      }
+    }
+    for (const m of tradingOvQuery.data?.markets ?? []) {
+      if (m.assetAddress && m.symbol) {
+        map.set(m.assetAddress.toLowerCase(), m.symbol);
+      }
+    }
+    return map;
+  }, [vaultAssetsQuery.data?.registeredAssets, tradingOvQuery.data?.markets]);
+
   const assets: AssetExposureItem[] = useMemo(() => {
     const reg = vaultAssetsQuery.data?.registeredAssets ?? [];
     const markets = tradingOvQuery.data?.markets ?? [];
+    const totalMarketSharesValue = reg.reduce((acc, a) => {
+      const mkt = markets.find(
+        (x) =>
+          x.assetAddress?.toLowerCase() === a.address.toLowerCase() ||
+          x.symbol === a.symbol
+      );
+      const dec = a.assetDecimals ?? 8;
+      const markPriceUsd = fromUnits(mkt?.riskPrice18, 18) ?? 0;
+      const shares = fromUnits(mkt?.totalLongShares, dec) ?? 0;
+      return acc + shares * markPriceUsd;
+    }, 0);
 
     return reg.map((a) => {
       const mkt = markets.find(
@@ -277,6 +303,10 @@ export default function VaultPage() {
         fromUnits(mkt?.freePhysicalShares, dec) ?? 0;
       const usdValue = totalSharesHeld * markPriceUsd;
       const shortOi = sharesLentToShorts * markPriceUsd;
+      const debtShare =
+        totalMarketSharesValue > 0 && usdValue > 0
+          ? summary.outstandingLoansUsdc * (usdValue / totalMarketSharesValue)
+          : 0;
 
       return {
         ticker: stockCfg.ticker,
@@ -295,14 +325,15 @@ export default function VaultPage() {
         longOpenInterestUsd: usdValue,
         shortOpenInterestUsd: shortOi,
         netExposureUsd: usdValue - shortOi,
-        openLongPositions: tradingOvQuery.data?.openLongPositionsCount ?? 0,
+        openLongPositions:
+          totalSharesHeld > 0 ? tradingOvQuery.data?.openLongPositionsCount ?? 0 : 0,
         openShortPositions: 0,
         averageLeverage: 0,
         longBorrowAprPct: summary.apyPct,
         shortBorrowAprPct: a.shortAprBps / 100,
         weightedLongAprPct: summary.apyPct,
         weightedShortAprPct: a.shortAprBps / 100,
-        outstandingLongDebtUsd: summary.outstandingLoansUsdc,
+        outstandingLongDebtUsd: debtShare,
         feesGeneratedUsd: 0,
         accruedInterestUsd: 0,
         lendingUtilizationPct:
@@ -422,12 +453,17 @@ export default function VaultPage() {
 
     for (const t of act?.trades ?? []) {
       const dir = t.direction === "SHORT" ? "SHORT" : "LONG";
+      const resolvedAsset =
+        t.symbol ??
+        symbolByAddress.get((t.asset ?? "").toLowerCase()) ??
+        t.asset ??
+        "-";
       items.push({
         id: `tr-${t.tx_hash}`,
         date: fmtTime(t.block_timestamp),
         wallet: shortAddress(t.trader),
         type: dir,
-        asset: t.symbol ?? "NVDAc",
+        asset: resolvedAsset,
         amountUsd: fromUnits(t.usdc_amount, 6) ?? 0,
         leverage: null,
         details: t.action ?? dir,
@@ -437,12 +473,16 @@ export default function VaultPage() {
     }
 
     for (const liq of act?.liquidations ?? []) {
+      const resolvedLiqAsset =
+        symbolByAddress.get((liq.asset ?? "").toLowerCase()) ??
+        liq.asset ??
+        "-";
       items.push({
         id: `liq-${liq.tx_hash}`,
         date: fmtTime(liq.block_timestamp),
         wallet: shortAddress(liq.trader ?? "-"),
         type: "Liquidations",
-        asset: liq.asset ?? "NVDAc",
+        asset: resolvedLiqAsset,
         amountUsd: fromUnits(liq.debt_repaid_usdc, 6) ?? 0,
         leverage: null,
         details: "Liquidation",

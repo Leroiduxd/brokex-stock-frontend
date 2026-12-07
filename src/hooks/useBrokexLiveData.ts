@@ -36,6 +36,7 @@ export interface ApiPositionRecord {
   collateral_usdc?: string;
   debt_usdc?: string;
   entry_price_18?: string;
+  avg_entry_price_18?: string;
   opened_at?: number;
   status?: string;
   on_chain?: {

@@ -272,10 +272,45 @@ export function TradeTerminal({
     yahooQuery.data?.quote?.regularMarketPrice ??
     null;
 
+  const tickerByAddress = useMemo(() => {
+    const map = new Map<string, SupportedTicker>();
+    for (const a of assetsQuery.data ?? []) {
+      const t = tickerFromSymbol(a.symbol ?? "");
+      if (t && a.assetAddress) {
+        map.set(a.assetAddress.toLowerCase(), t);
+      }
+    }
+    for (const [t, cfg] of Object.entries(STOCK_REGISTRY)) {
+      if (cfg.tokenAddress && !map.has(cfg.tokenAddress.toLowerCase())) {
+        map.set(cfg.tokenAddress.toLowerCase(), t as SupportedTicker);
+      }
+    }
+    return map;
+  }, [assetsQuery.data]);
+
+  const addressByTicker = useMemo(() => {
+    const map = new Map<SupportedTicker, `0x${string}`>();
+    for (const a of assetsQuery.data ?? []) {
+      const t = tickerFromSymbol(a.symbol ?? "");
+      if (t && a.assetAddress) {
+        map.set(t, a.assetAddress as `0x${string}`);
+      }
+    }
+    for (const [t, cfg] of Object.entries(STOCK_REGISTRY)) {
+      if (cfg.tokenAddress && !map.has(t as SupportedTicker)) {
+        map.set(t as SupportedTicker, cfg.tokenAddress);
+      }
+    }
+    return map;
+  }, [assetsQuery.data]);
+
   const positions: Position[] = useMemo(() => {
     const activeOrders = ordersQuery.data?.orders ?? [];
     return (positionsQuery.data?.positions ?? []).map((p, idx) => {
-      const symTicker = tickerFromSymbol(p.symbol ?? "") ?? "NVDA";
+      const symTicker =
+        tickerByAddress.get((p.asset ?? "").toLowerCase()) ??
+        tickerFromSymbol(p.symbol ?? "") ??
+        "NVDA";
       const cfg = STOCK_REGISTRY[symTicker];
       const sharesStr = p.on_chain?.shares ?? p.shares ?? "0";
       const debtStr = p.health?.totalDebtUsdc ?? p.debt_usdc ?? "0";
@@ -286,7 +321,8 @@ export function TradeTerminal({
         fromUnits(p.health?.riskPrice18 ?? p.health?.price18, 18) ??
         livePrice ??
         0;
-      const entryPrice = fromUnits(p.entry_price_18, 18) ?? markPrice;
+      const entryPrice =
+        fromUnits(p.avg_entry_price_18 ?? p.entry_price_18, 18) ?? markPrice;
       const sizeUsd =
         fromUnits(p.health?.positionValueUsdc, 6) ?? shares * markPrice;
       const debtUsd = fromUnits(debtStr, 6) ?? 0;
@@ -308,7 +344,9 @@ export function TradeTerminal({
         const meta = mapOrderTypeLabel(o.order_type, o.order_type_name);
         if (meta.purpose !== "CLOSE") return acc;
         if ((meta.side === "long") !== isLongPos) return acc;
-        const orderSym = tickerFromSymbol(o.symbol ?? "");
+        const orderSym =
+          tickerByAddress.get((o.asset ?? "").toLowerCase()) ??
+          tickerFromSymbol(o.symbol ?? "");
         if (orderSym !== cfg.ticker) return acc;
         return acc + (fromUnits(o.amount, 8) ?? 0);
       }, 0);
@@ -341,11 +379,14 @@ export function TradeTerminal({
         openedAt: fmtRelativeTs(p.opened_at),
       };
     });
-  }, [positionsQuery.data?.positions, ordersQuery.data?.orders, livePrice]);
+  }, [positionsQuery.data?.positions, ordersQuery.data?.orders, livePrice, tickerByAddress]);
 
   const orders: OrderItem[] = useMemo(() => {
     return (ordersQuery.data?.orders ?? []).map((o) => {
-      const symTicker = tickerFromSymbol(o.symbol ?? "") ?? "NVDA";
+      const symTicker =
+        tickerByAddress.get((o.asset ?? "").toLowerCase()) ??
+        tickerFromSymbol(o.symbol ?? "") ??
+        "NVDA";
       const cfg = STOCK_REGISTRY[symTicker];
       const meta = mapOrderTypeLabel(o.order_type, o.order_type_name);
       const triggerPrice = fromUnits(o.trigger_price_18, 18) ?? 0;
@@ -380,11 +421,14 @@ export function TradeTerminal({
         txHash: o.tx_hash ?? null,
       };
     });
-  }, [ordersQuery.data?.orders]);
+  }, [ordersQuery.data?.orders, tickerByAddress]);
 
   const history: HistoryItem[] = useMemo(() => {
     return (historyQuery.data ?? []).map((h, idx) => {
-      const symTicker = tickerFromSymbol(h.symbol ?? "") ?? "NVDA";
+      const symTicker =
+        tickerByAddress.get((h.asset ?? "").toLowerCase()) ??
+        tickerFromSymbol(h.symbol ?? "") ??
+        "NVDA";
       const cfg = STOCK_REGISTRY[symTicker];
       const execPrice = fromUnits(h.exec_price_18, 18) ?? 0;
       const usdcAmt = fromUnits(h.usdc_amount, 6) ?? 0;
@@ -421,7 +465,7 @@ export function TradeTerminal({
         status: "Executed",
       };
     });
-  }, [historyQuery.data]);
+  }, [historyQuery.data, tickerByAddress]);
 
   const visiblePositions = walletConnected ? positions : [];
   const visibleOrders = walletConnected ? orders : [];
@@ -570,7 +614,9 @@ export function TradeTerminal({
   const handleAddMargin = async (id: string, amountUsdc: number) => {
     const pos = positions.find((p) => p.id === id);
     if (!pos) return;
-    const addr = STOCK_REGISTRY[pos.symbol as SupportedTicker]?.tokenAddress;
+    const addr =
+      addressByTicker.get(pos.symbol as SupportedTicker) ??
+      STOCK_REGISTRY[pos.symbol as SupportedTicker]?.tokenAddress;
     if (!addr) return;
     try {
       await tx.addLongMargin({
@@ -595,7 +641,9 @@ export function TradeTerminal({
   }) => {
     const pos = positions.find((p) => p.id === positionId);
     if (!pos) return;
-    const addr = STOCK_REGISTRY[pos.symbol as SupportedTicker]?.tokenAddress;
+    const addr =
+      addressByTicker.get(pos.symbol as SupportedTicker) ??
+      STOCK_REGISTRY[pos.symbol as SupportedTicker]?.tokenAddress;
     if (!addr) return;
     const freeShares = Math.max(0, pos.shares - (pos.reservedCloseShares ?? 0));
     const sharesToClose = freeShares * (closePct / 100);
@@ -634,7 +682,9 @@ export function TradeTerminal({
   ) => {
     const target = positions.find((p) => p.id === id);
     if (!target) return;
-    const addr = STOCK_REGISTRY[target.symbol as SupportedTicker]?.tokenAddress;
+    const addr =
+      addressByTicker.get(target.symbol as SupportedTicker) ??
+      STOCK_REGISTRY[target.symbol as SupportedTicker]?.tokenAddress;
     if (!addr) return;
     const ratio =
       customUsd != null && customUsd > 0
