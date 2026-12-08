@@ -40,18 +40,20 @@ export const metadata: Metadata = {
     url: SITE_URL,
     images: [
       {
-        url: "/icon-32.png",
-        width: 32,
-        height: 32,
-        alt: "Brokex",
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        type: "image/png",
+        alt: "Brokex — Trade Real Stocks with Up to 2.0x Spot Leverage on Base",
       },
     ],
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: "Brokex — Tokenized Equities Trading Terminal",
     description:
       "Physical spot margin trading protocol for tokenized equities on Base.",
+    images: ["/og-image.png"],
   },
 };
 

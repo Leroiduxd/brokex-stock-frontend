@@ -46,17 +46,19 @@ export async function generateMetadata({
       type: "website",
       images: [
         {
-          url: `${SITE_URL}/icon-32.png`,
-          width: 32,
-          height: 32,
-          alt: `${asset.companyName} on Brokex`,
+          url: `${SITE_URL}/og-image.png`,
+          width: 1200,
+          height: 630,
+          type: "image/png",
+          alt: `${asset.companyName} (${asset.tokenSymbol}) on Brokex`,
         },
       ],
     },
     twitter: {
-      card: "summary",
+      card: "summary_large_image",
       title,
       description,
+      images: [`${SITE_URL}/og-image.png`],
     },
   };
 }
