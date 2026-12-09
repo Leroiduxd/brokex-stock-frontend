@@ -103,10 +103,10 @@ export default function VaultPage() {
   const vaultAssetsQuery = useVaultAssetsApi();
   const tradingOvQuery = useTradingOverview();
   const fifoOvQuery = useFifoOverviewApi();
-  const fifoQueueQuery = useFifoQueueApi();
-  const holdersQuery = useVaultHoldersApi();
-  const opsQuery = useVaultOperationsApi();
-  const activityQuery = useProtocolActivityApi();
+  const fifoQueueQuery = useFifoQueueApi(activeTab === "Withdrawals");
+  const holdersQuery = useVaultHoldersApi(activeTab === "LP Holders");
+  const opsQuery = useVaultOperationsApi(activeTab === "Activity");
+  const activityQuery = useProtocolActivityApi(activeTab === "Activity");
 
   // Wallet-specific on-chain Vault reads (maxWithdraw, claimableUsdc)
   const walletVaultReads = useReadContracts({

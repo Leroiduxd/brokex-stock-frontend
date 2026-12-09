@@ -18,14 +18,6 @@ const nextConfig = {
       permanent: true,
     }));
   },
-  async rewrites() {
-    return [
-      {
-        source: "/api/v1/:path*",
-        destination: "https://api.brokex.trade/api/v1/:path*",
-      },
-    ];
-  },
   webpack: (config) => {
     config.externals.push("pino-pretty", "lokijs", "encoding");
     config.resolve.fallback = {

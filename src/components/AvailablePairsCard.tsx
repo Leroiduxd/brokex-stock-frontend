@@ -86,12 +86,8 @@ export function AvailablePairsCard({
                       </span>
                     )}
                   </div>
-                  <div className="text-[10.5px] font-mono-num text-[#e8e8e6]/45 truncate">
-                    {liquidity != null || volume24h != null
-                      ? `Liq ${fmtCompact(liquidity)} · Vol ${fmtCompact(volume24h)}`
-                      : tradeable
-                      ? "Brokex Active"
-                      : "Analytics"}
+                  <div className="text-[10.5px] text-[#e8e8e6]/45 truncate">
+                    {apiItem?.companyName ?? pair.companyName}
                   </div>
                 </div>
               </div>

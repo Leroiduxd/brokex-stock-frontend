@@ -172,8 +172,9 @@ export function useVaultLiquidityApi() {
     queryKey: ["brokex-vault-liquidity"],
     queryFn: () =>
       brokexGet<ApiVaultLiquidityResponse>("/api/v1/vault/liquidity"),
-    refetchInterval: 10_000,
-    staleTime: 6_000,
+    refetchInterval: 25_000,
+    staleTime: 15_000,
+    placeholderData: (prev) => prev,
   });
 
   const onChainAvail = useReadContract({
@@ -202,8 +203,9 @@ export function useTradingAssetApi(tokenSymbol: string, assetAddress: `0x${strin
     queryKey: ["brokex-trading-asset", tokenSymbol],
     queryFn: () =>
       brokexGet<ApiTradingAssetResponse>(`/api/v1/trading/asset/${tokenSymbol}`),
-    refetchInterval: 12_000,
-    staleTime: 8_000,
+    refetchInterval: 25_000,
+    staleTime: 15_000,
+    placeholderData: (prev) => prev,
   });
 
   const onChainReads = useReadContracts({
@@ -322,7 +324,9 @@ export function useVaultOverviewApi() {
   return useQuery<ApiVaultOverview>({
     queryKey: ["brokex-vault-overview"],
     queryFn: () => brokexGet<ApiVaultOverview>("/api/v1/vault/overview"),
-    refetchInterval: 12_000,
+    staleTime: 20_000,
+    refetchInterval: 30_000,
+    placeholderData: (prev) => prev,
   });
 }
 
@@ -330,7 +334,9 @@ export function useVaultBalanceSheetApi() {
   return useQuery<ApiVaultBalanceSheet>({
     queryKey: ["brokex-vault-balance-sheet"],
     queryFn: () => brokexGet<ApiVaultBalanceSheet>("/api/v1/vault/balance-sheet"),
-    refetchInterval: 15_000,
+    staleTime: 20_000,
+    refetchInterval: 30_000,
+    placeholderData: (prev) => prev,
   });
 }
 
@@ -338,7 +344,9 @@ export function useVaultAssetsApi() {
   return useQuery<ApiVaultAssetsResponse>({
     queryKey: ["brokex-vault-assets"],
     queryFn: () => brokexGet<ApiVaultAssetsResponse>("/api/v1/vault/assets"),
-    refetchInterval: 20_000,
+    staleTime: 20_000,
+    refetchInterval: 30_000,
+    placeholderData: (prev) => prev,
   });
 }
 
@@ -349,7 +357,9 @@ export function useVaultHistoryApi(range: string, interval: "1h" | "1d") {
       brokexGet<ApiVaultHistoryResponse>(
         `/api/v1/vault/history?range=${range}&interval=${interval}`
       ),
-    refetchInterval: 30_000,
+    staleTime: 30_000,
+    refetchInterval: 45_000,
+    placeholderData: (prev) => prev,
   });
 }
 
@@ -357,24 +367,32 @@ export function useVaultPerformanceApi() {
   return useQuery<ApiVaultPerformance>({
     queryKey: ["brokex-vault-performance"],
     queryFn: () => brokexGet<ApiVaultPerformance>("/api/v1/vault/performance"),
-    refetchInterval: 20_000,
+    staleTime: 20_000,
+    refetchInterval: 30_000,
+    placeholderData: (prev) => prev,
   });
 }
 
-export function useVaultHoldersApi() {
+export function useVaultHoldersApi(enabled = true) {
   return useQuery<ApiVaultHolder[]>({
     queryKey: ["brokex-vault-holders"],
     queryFn: () => brokexGet<ApiVaultHolder[]>("/api/v1/vault/holders?limit=100"),
+    enabled,
+    staleTime: 20_000,
     refetchInterval: 30_000,
+    placeholderData: (prev) => prev,
   });
 }
 
-export function useVaultOperationsApi() {
+export function useVaultOperationsApi(enabled = true) {
   return useQuery<ApiVaultOperation[]>({
     queryKey: ["brokex-vault-operations"],
     queryFn: () =>
       brokexGet<ApiVaultOperation[]>("/api/v1/vault/operations?limit=50"),
-    refetchInterval: 20_000,
+    enabled,
+    staleTime: 20_000,
+    refetchInterval: 30_000,
+    placeholderData: (prev) => prev,
   });
 }
 
@@ -383,6 +401,7 @@ export function useVaultConfigApi() {
     queryKey: ["brokex-vault-config"],
     queryFn: () => brokexGet<ApiVaultConfig>("/api/v1/vault/config"),
     staleTime: 60_000,
+    placeholderData: (prev) => prev,
   });
 }
 
@@ -390,24 +409,32 @@ export function useFifoOverviewApi() {
   return useQuery<ApiFifoOverview>({
     queryKey: ["brokex-fifo-overview"],
     queryFn: () => brokexGet<ApiFifoOverview>("/api/v1/fifo/overview"),
-    refetchInterval: 12_000,
+    staleTime: 20_000,
+    refetchInterval: 30_000,
+    placeholderData: (prev) => prev,
   });
 }
 
-export function useFifoQueueApi() {
+export function useFifoQueueApi(enabled = true) {
   return useQuery<ApiFifoQueueItem[]>({
     queryKey: ["brokex-fifo-queue"],
     queryFn: () =>
       brokexGet<ApiFifoQueueItem[]>("/api/v1/fifo/queue?includeCompleted=true"),
-    refetchInterval: 12_000,
+    enabled,
+    staleTime: 15_000,
+    refetchInterval: 25_000,
+    placeholderData: (prev) => prev,
   });
 }
 
-export function useProtocolActivityApi() {
+export function useProtocolActivityApi(enabled = true) {
   return useQuery<ApiProtocolActivityResponse>({
     queryKey: ["brokex-protocol-activity"],
     queryFn: () => brokexGet<ApiProtocolActivityResponse>("/api/v1/activity?limit=50"),
-    refetchInterval: 15_000,
+    enabled,
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+    placeholderData: (prev) => prev,
   });
 }
 

@@ -192,12 +192,6 @@ export function TradeTerminal({
 
   const configQuery = useBrokexConfig();
   const assetsQuery = useBrokexAssets();
-  const dexQuery = useDexScreenerPool(asset.ticker);
-  const geckoQuery = useGeckoOhlcv(asset.ticker, timeframe, chartType);
-  const oracleQuery = useChainlinkOracle(asset.ticker);
-  const yahooQuery = useYahooStock(asset.ticker);
-  const onChain = useOnChainBalances(asset.tokenAddress);
-  const tx = useBrokexTransactions();
 
   const apiAsset = useMemo(
     () => (assetsQuery.data ?? []).find((a) => a.symbol === asset.tokenSymbol),
@@ -206,6 +200,13 @@ export function TradeTerminal({
 
   const assetAddress =
     (apiAsset?.assetAddress as `0x${string}` | null) ?? asset.tokenAddress;
+
+  const dexQuery = useDexScreenerPool(asset.ticker);
+  const geckoQuery = useGeckoOhlcv(asset.ticker, timeframe, chartType);
+  const oracleQuery = useChainlinkOracle(asset.ticker);
+  const yahooQuery = useYahooStock(asset.ticker);
+  const onChain = useOnChainBalances(assetAddress);
+  const tx = useBrokexTransactions();
   const vaultLiquidity = useVaultLiquidityApi();
   const tradingAsset = useTradingAssetApi(asset.tokenSymbol, assetAddress);
 
