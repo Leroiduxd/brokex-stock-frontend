@@ -23,6 +23,7 @@ import {
   emitTxNotification,
   parseBrokexTxError,
 } from "../lib/txNotifications";
+import { withBuilderAttribution } from "../lib/builderAttribution";
 
 export type TxStage =
   | "idle"
@@ -37,9 +38,23 @@ export function useBrokexTransactions() {
   const { address, isConnected } = useAccount();
   const chainId = useChainId();
   const { switchChainAsync } = useSwitchChain();
-  const { writeContractAsync } = useWriteContract();
+  const { writeContractAsync: rawWriteContractAsync } = useWriteContract();
   const publicClient = usePublicClient({ chainId: BROKEX_CHAIN_ID });
   const qc = useQueryClient();
+
+  /**
+   * Centralized contract writer ensuring every wallet transaction (approvals, trading,
+   * orders, and vault operations) appends the ERC-8021 Base Builder Code `dataSuffix`.
+   */
+  const writeContractAsync = useCallback(
+    (variables: Parameters<typeof rawWriteContractAsync>[0]) =>
+      rawWriteContractAsync(
+        withBuilderAttribution(variables) as Parameters<
+          typeof rawWriteContractAsync
+        >[0]
+      ),
+    [rawWriteContractAsync]
+  );
 
   const [stage, setStage] = useState<TxStage>("idle");
   const [txHash, setTxHash] = useState<`0x${string}` | null>(null);
@@ -102,13 +117,15 @@ export function useBrokexTransactions() {
         await qc.refetchQueries({ queryKey: ["brokex-config"] });
         await ensureReadyAndApprove(approveSpender, requiredUsdcRaw);
         if (simulateConfig && publicClient && address) {
-          await publicClient.simulateContract({
-            address: simulateConfig.address,
-            abi: simulateConfig.abi as never,
-            functionName: simulateConfig.functionName as never,
-            args: simulateConfig.args as never,
-            account: address,
-          });
+          await publicClient.simulateContract(
+            withBuilderAttribution({
+              address: simulateConfig.address,
+              abi: simulateConfig.abi as never,
+              functionName: simulateConfig.functionName as never,
+              args: simulateConfig.args as never,
+              account: address,
+            }) as never
+          );
         }
         setStage("awaiting_signature");
         const hash = await fn();
