@@ -1,11 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import { formatUnits } from "viem";
+import { BROKEX_CONTRACTS } from "../config/brokexContracts";
+import { addLongMarginCall, marginPresetInput } from "../lib/longFunding";
+import { useBrokexFunding } from "./funding/BrokexFunding";
 import type { BrokexOrderType, Position } from "../data/brokexData";
 
 interface PositionManagerProps {
   positions: Position[];
   onClosePosition: (id: string, closePct: number, customUsd?: number) => void;
+  onMarginConfirmed: (txHash: string) => Promise<void>;
   onAddMargin?: (id: string, amountUsdc: number) => void;
   onCreateCloseOrder?: (params: {
     positionId: string;
@@ -24,6 +29,7 @@ export function PositionManager({
   positions,
   onClosePosition,
   onAddMargin,
+  onMarginConfirmed,
   onCreateCloseOrder,
   embedded = false,
 }: PositionManagerProps) {
@@ -35,6 +41,27 @@ export function PositionManager({
     "Take Profit" | "Stop Loss" | "Limit Close"
   >("Take Profit");
   const [triggerPriceInput, setTriggerPriceInput] = useState("");
+
+  const marginPosition = activeAction?.mode === "margin"
+    ? positions.find((p) => p.id === activeAction.id && p.side === "long")
+    : undefined;
+  const stock = marginPosition?.assetAddress;
+  const buildMarginCalls = useCallback(async (amount: bigint) => {
+    if (!stock) throw new Error("Market not available");
+    return [addLongMarginCall(stock, amount)];
+  }, [stock]);
+  const funding = useBrokexFunding({
+    enabled: Boolean(stock),
+    actionKey: `add-long-margin-${stock}`,
+    quoteScope: stock,
+    amount: marginInput,
+    spender: BROKEX_CONTRACTS.router,
+    buildCalls: buildMarginCalls,
+    onConfirmed: async (hash: string) => {
+      await onMarginConfirmed(hash);
+      setActiveAction(null);
+    },
+  });
 
   if (positions.length === 0) {
     return (
@@ -108,8 +135,14 @@ export function PositionManager({
           );
 
           // Add margin preview math
-          const addMarginNum = Math.max(0, Number(marginInput) || 0);
-          const newCollateral = pos.collateralUsd + addMarginNum;
+          const fundedMargin = funding.configured && pos.id === marginPosition?.id;
+          const addMarginNum = fundedMargin
+            ? Number(formatUnits(funding.netAmount ?? 0n, 6))
+            : Math.max(0, Number(marginInput) || 0);
+          const appliedMargin = fundedMargin && pos.rawDebtUsdc != null
+            ? Math.min(addMarginNum, Number(formatUnits(pos.rawDebtUsdc, 6)))
+            : addMarginNum;
+          const newCollateral = pos.collateralUsd + appliedMargin;
           const newLeverage =
             newCollateral > 0 ? pos.sizeUsd / newCollateral : pos.leverage;
 
@@ -249,45 +282,55 @@ export function PositionManager({
                       Add Collateral ({pos.side === "long" ? "addLongMargin" : "addShortMargin"})
                     </span>
                     <span className="font-mono-num text-[11px] text-[#e8e8e6]/55">
+                      {fundedMargin && funding.netAmount != null && <>${formatUnits(funding.netAmount, 6)} · </>}
                       New Leverage: {newLeverage.toFixed(2)}x
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <input
                       type="number"
-                      min="1"
-                      step="10"
+                      min={fundedMargin ? "0" : "1"}
+                      step={fundedMargin ? "any" : "10"}
                       value={marginInput}
                       onChange={(e) => setMarginInput(e.target.value)}
-                      placeholder="USDC amount"
+                      placeholder={fundedMargin ? `${funding.symbol} amount` : "USDC amount"}
                       className="w-36 px-2.5 h-[32px] rounded-lg bg-[#1b1d21] border border-white/[0.1] focus:border-white/[0.25] font-mono-num text-[12px] text-[#f1f3f5] placeholder:text-[#e8e8e6]/35 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                     />
-                    {[100, 250, 500, 1000].map((v) => (
-                      <button
+                    {fundedMargin && funding.selector}
+                    {[100, 250, 500, 1000].map((v) => {
+                      const input = fundedMargin ? marginPresetInput(v, funding.asset) : String(v);
+                      return <button
                         key={v}
                         type="button"
-                        onClick={() => setMarginInput(String(v))}
-                        className={`px-2.5 h-[32px] rounded-lg border font-mono-num text-[11px] transition-colors cursor-pointer ${
-                          marginInput === String(v)
+                        disabled={input == null}
+                        onClick={() => input != null && setMarginInput(input)}
+                        className={`px-2.5 h-[32px] rounded-lg border font-mono-num text-[11px] transition-colors cursor-pointer disabled:opacity-40 ${
+                          marginInput === input
                             ? "bg-[#27292d] text-[#f1f3f5] border-white/[0.18]"
                             : "bg-[#1b1d21] hover:bg-[#24272c] text-[#e8e8e6]/70 border-white/[0.08]"
                         }`}
                       >
                         +${v}
-                      </button>
-                    ))}
+                      </button>;
+                    })}
                     <button
                       type="button"
-                      disabled={addMarginNum <= 0}
+                      disabled={fundedMargin ? !funding.canExecute || funding.busy : addMarginNum <= 0}
                       onClick={() => {
+                        if (fundedMargin) {
+                          void funding.submit().catch(() => {});
+                          return;
+                        }
                         onAddMargin?.(pos.id, addMarginNum);
                         setActiveAction(null);
                       }}
                       className="ml-auto px-3.5 h-[32px] rounded-lg bg-[#549e55] hover:bg-[#4b8e4c] text-[#f3f5f4] border border-white/[0.08] text-[12px] font-medium transition-colors cursor-pointer disabled:opacity-40"
                     >
-                      Confirm Margin
+                      {fundedMargin && funding.busy ? (funding.statusMessage || "Confirming...")
+                        : fundedMargin && funding.canRetry ? "Try again" : "Confirm Margin"}
                     </button>
                   </div>
+                  {fundedMargin && funding.error && <p role="alert" className="text-[#db6973]">{funding.error}</p>}
                 </div>
               )}
 

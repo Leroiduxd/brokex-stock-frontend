@@ -9,9 +9,14 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "@privy-io/react-auth": "3.46.0",
     "@rainbow-me/rainbowkit": "^2.2.11",
     "@remotion/cli": "^4.0.548",
     "@remotion/tailwind-v4": "^4.0.548",
+    "@solana-program/system": "0.10.0",
+    "@spicenet-io/spiceflow-core": "0.10.3",
+    "@spicenet-io/spiceflow-ui": "5.0.5",
+    "@stripe/stripe-js": "1.54.2",
     "@tanstack/react-query": "^5.108.4",
     "framer-motion": "^14.14.0",
     "lightweight-charts": "^5.3.0",

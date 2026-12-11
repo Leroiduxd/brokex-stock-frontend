@@ -1,11 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { formatUnits, parseUnits } from "viem";
 import type { TradeSide } from "./TradingDrawer";
 import type { TxStage } from "../hooks/useBrokexTransactions";
-import { useAerodromeQuote } from "../hooks/useAerodromeQuote";
+import { usePublicClient } from "wagmi";
+import { useQueryClient } from "@tanstack/react-query";
+import { BROKEX_CHAIN_ID, BROKEX_CONTRACTS } from "../config/brokexContracts";
+import { openLongCall } from "../lib/longFunding";
+import { useBrokexFunding } from "./funding/BrokexFunding";
+import { aerodromeQuoteOptions, useAerodromeQuote } from "../hooks/useAerodromeQuote";
 import {
   BPS,
   computeLongOpenPreview,
@@ -18,6 +23,7 @@ export interface ProtocolMarketParams {
   assetAddress: `0x${string}` | null;
   assetDecimals: number;
   poolTickSpacing: number;
+  pool?: `0x${string}`;
   active: boolean;
   opensPaused: boolean;
   longEnabled: boolean;
@@ -56,6 +62,7 @@ interface OrderPanelProps {
   txStage?: TxStage;
   txHash?: `0x${string}` | null;
   txError?: string | null;
+  onLongConfirmed: (txHash: string) => Promise<void>;
   onSubmitOrder: (params: {
     side: TradeSide;
     orderType: "Market" | "Limit";
@@ -179,7 +186,7 @@ export function OrderPanel({
   marketParams,
   txStage = "idle",
   txHash,
-  txError,
+  onLongConfirmed,
   onSubmitOrder,
 }: OrderPanelProps) {
   const [orderType, setOrderType] = useState<"Market" | "Limit">("Market");
@@ -258,26 +265,58 @@ export function OrderPanel({
   }, [ticker, refPriceNum]);
 
   const leverageBps = BigInt(Math.round(leverage * 10_000));
-  const marginUsdcRaw = safeParseUnits(marginInput, 6);
+
 
   const execRefPrice18 =
     orderType === "Limit"
       ? safeParseUnits(limitPrice, 18) || refPrice18
       : refPrice18;
 
-  // Compute pre-quote fee & swap USDC amount for Aerodrome QuoterV2
-  const preLong = useMemo(
-    () =>
-      computeLongOpenPreview({
-        marginUsdc: marginUsdcRaw,
-        leverageBps,
-        assetDecimals: marketParams.assetDecimals,
-        longOpenFeeBps: BigInt(marketParams.longOpenFeeBps),
-        longMaxLtvBps: BigInt(marketParams.longMaxLtvBps),
-        longLiqLtvBps: BigInt(marketParams.longLiqLtvBps),
-        spotPrice18: execRefPrice18,
-      }),
-    [marginUsdcRaw, leverageBps, marketParams, execRefPrice18]
+  const longParams = useMemo(() => ({
+    leverageBps,
+    assetDecimals: marketParams.assetDecimals,
+    longOpenFeeBps: BigInt(marketParams.longOpenFeeBps),
+    longMaxLtvBps: BigInt(marketParams.longMaxLtvBps),
+    longLiqLtvBps: BigInt(marketParams.longLiqLtvBps),
+    spotPrice18: execRefPrice18,
+  }), [leverageBps, marketParams, execRefPrice18]);
+
+  const publicClient = usePublicClient({ chainId: BROKEX_CHAIN_ID });
+  const queryClient = useQueryClient();
+  const marketLong = side === "long" && orderType === "Market";
+  const buildCalls = useCallback(async (amount: bigint) => {
+    if (!marketParams.assetAddress || !marketParams.pool || !publicClient) throw new Error("Market not available");
+    const preview = computeLongOpenPreview({ ...longParams, marginUsdc: amount });
+    const marketQuote = await queryClient.fetchQuery(aerodromeQuoteOptions(publicClient, {
+      assetAddress: marketParams.assetAddress,
+      side: "long",
+      tickSpacing: marketParams.poolTickSpacing,
+      registeredPool: marketParams.pool,
+      usdcAmountRaw: preview.usdcToSwap,
+    }));
+    if (marketQuote.insufficientLiquidity) throw new Error("Insufficient Pool Liquidity");
+    return [openLongCall(
+      marketParams.assetAddress, amount, Number(leverageBps),
+      marketQuote.quotedShares ?? preview.sharesReceived, slippageBps,
+      Math.floor(Date.now() / 1000) + 600
+    )];
+  }, [marketParams.assetAddress, marketParams.pool, marketParams.poolTickSpacing, publicClient, queryClient, longParams, leverageBps, slippageBps]);
+
+  const funding = useBrokexFunding({
+    enabled: marketLong && Boolean(marketParams.assetAddress && marketParams.pool),
+    actionKey: `open-long-${marketParams.assetAddress}`,
+    quoteScope: `${marketParams.assetAddress}:${marketParams.pool}:${leverageBps}:${slippageBps}`,
+    amount: marginInput,
+    spender: BROKEX_CONTRACTS.router,
+    buildCalls,
+    onConfirmed: onLongConfirmed,
+  });
+  const fundedLong = marketLong && funding.configured;
+  const visibleHash = fundedLong ? funding.confirmedHash : txHash;
+  const marginUsdcRaw = fundedLong ? funding.netAmount ?? 0n : safeParseUnits(marginInput, 6);
+  const preLong = useMemo(() =>
+    computeLongOpenPreview({ ...longParams, marginUsdc: marginUsdcRaw }),
+    [longParams, marginUsdcRaw]
   );
 
   const preShort = useMemo(
@@ -297,11 +336,13 @@ export function OrderPanel({
     enabled:
       orderType === "Market" &&
       Boolean(marketParams.assetAddress) &&
+      (!fundedLong || Boolean(marketParams.pool)) &&
       marketParams.active &&
       marginUsdcRaw > 0n,
     side,
     assetAddress: marketParams.assetAddress,
     tickSpacing: marketParams.poolTickSpacing,
+    registeredPool: fundedLong ? marketParams.pool : undefined,
     usdcAmountRaw:
       side === "long" ? preLong.usdcToSwap : preShort.targetNotionalUsdc,
   });
@@ -310,12 +351,7 @@ export function OrderPanel({
     () =>
       computeLongOpenPreview({
         marginUsdc: marginUsdcRaw,
-        leverageBps,
-        assetDecimals: marketParams.assetDecimals,
-        longOpenFeeBps: BigInt(marketParams.longOpenFeeBps),
-        longMaxLtvBps: BigInt(marketParams.longMaxLtvBps),
-        longLiqLtvBps: BigInt(marketParams.longLiqLtvBps),
-        spotPrice18: execRefPrice18,
+        ...longParams,
         quotedSharesOut:
           orderType === "Market" ? quoteQuery.data?.quotedShares : null,
         existingShares: existingLongSharesRaw,
@@ -323,9 +359,7 @@ export function OrderPanel({
       }),
     [
       marginUsdcRaw,
-      leverageBps,
-      marketParams,
-      execRefPrice18,
+      longParams,
       orderType,
       quoteQuery.data?.quotedShares,
       existingLongSharesRaw,
@@ -424,7 +458,7 @@ export function OrderPanel({
     if (marginUsdcRaw <= 0n) return null;
 
     if (
-      isConnected &&
+      !fundedLong && isConnected &&
       availableBalanceRaw != null &&
       marginUsdcRaw > availableBalanceRaw
     ) {
@@ -476,6 +510,7 @@ export function OrderPanel({
     leverageBps,
     marginUsdcRaw,
     isConnected,
+    fundedLong,
     availableBalanceRaw,
     longPreview,
     shortPreview,
@@ -492,11 +527,11 @@ export function OrderPanel({
     txStage === "awaiting_signature" ||
     txStage === "confirming";
 
-  const canSubmit =
-    !isTxBusy &&
-    marginUsdcRaw > 0n &&
-    execRefPrice18 > 0n &&
-    validationError === null;
+  const marketAvailable = marketParams.active && marketParams.longEnabled && !marketParams.opensPaused;
+  const previewReady = marginUsdcRaw > 0n && execRefPrice18 > 0n && validationError === null;
+  const canSubmit = !isTxBusy && (fundedLong
+    ? !funding.busy && funding.canExecute && (funding.canRetry ? marketAvailable : previewReady)
+    : previewReady);
 
   // Slippage-adjusted bound (minSharesOut for LONG, maxSharesIn for SHORT)
   const slippageBoundRaw = useMemo(() => {
@@ -676,8 +711,11 @@ export function OrderPanel({
         {/* Margin (USDC) */}
         <div className="space-y-1">
           <div className="flex items-center justify-between text-[11px] text-[#e8e8e6]/55">
-            <span>Margin (USDC)</span>
+            <span className="inline-flex items-center gap-1">
+              {fundedLong ? <>Margin {funding.selector}</> : "Margin (USDC)"}
+            </span>
             <span className="font-mono-num">
+              {fundedLong && funding.netAmount != null && <>${formatUnits(funding.netAmount, 6)} · </>}
               Exposure {estSizeNum > 0 ? `$${estSizeNum.toFixed(2)}` : "-"}
             </span>
           </div>
@@ -879,7 +917,7 @@ export function OrderPanel({
           <button
             type="button"
             disabled={!canSubmit}
-            onClick={() =>
+            onClick={() => fundedLong ? void funding.submit().catch(() => {}) :
               onSubmitOrder({
                 side,
                 orderType,
@@ -892,7 +930,9 @@ export function OrderPanel({
             }
             className="w-full h-[36px] rounded-lg text-[12.5px] font-medium bg-[#dbdee3] hover:bg-white text-[#101216] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            {txStage === "switching_chain"
+            {fundedLong && funding.busy ? (funding.statusMessage || "Confirming...")
+              : fundedLong && funding.canRetry && marketAvailable ? "Try again"
+              : txStage === "switching_chain"
               ? "Switch to Base..."
               : txStage === "approving"
               ? "Approving USDC..."
@@ -910,15 +950,16 @@ export function OrderPanel({
           </button>
         )}
 
-        {txHash && (
+        {fundedLong && funding.error && <p role="alert" className="text-[11px] text-[#db6973]">{funding.error}</p>}
+        {visibleHash && (
           <div className="text-[11px] font-mono-num">
             <a
-              href={`https://basescan.org/tx/${txHash}`}
+              href={`https://basescan.org/tx/${visibleHash}`}
               target="_blank"
               rel="noopener noreferrer"
               className="text-[#549e55] hover:underline"
             >
-              Tx: {txHash.slice(0, 10)}…{txHash.slice(-6)} ↗
+              Tx: {visibleHash.slice(0, 10)}…{visibleHash.slice(-6)} ↗
             </a>
           </div>
         )}

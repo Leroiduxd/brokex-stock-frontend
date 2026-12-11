@@ -1,0 +1,85 @@
+import { beforeEach, expect, mock, test } from "bun:test";
+import { renderToStaticMarkup } from "react-dom/server";
+
+let funding;
+let fundingOptions;
+mock.module("./funding/BrokexFunding", () => ({
+  useBrokexFunding(options) {
+    fundingOptions = options;
+    return funding;
+  },
+}));
+mock.module("wagmi", () => ({ usePublicClient: () => ({}) }));
+mock.module("@rainbow-me/rainbowkit", () => ({ ConnectButton: {} }));
+mock.module("@tanstack/react-query", () => ({ useQueryClient: () => ({}) }));
+mock.module("../hooks/useAerodromeQuote", () => ({
+  aerodromeQuoteOptions: () => ({}),
+  useAerodromeQuote: () => ({ data: undefined }),
+}));
+const { OrderPanel } = await import("./OrderPanel");
+const { marginPresetInput } = await import("../lib/longFunding");
+const marketParams = {
+  assetAddress: "0xb20000000000000000000078ee7ce2fE4908108C", assetDecimals: 8,
+  pool: "0xF668e21993f0ACd7ab00BB1cFbAeD0df28A3C8EC", poolTickSpacing: 10, active: true, opensPaused: false, longEnabled: true,
+  shortEnabled: false, minLeverageBps: 10000, maxLongLeverageBps: 20000,
+  maxShortLeverageBps: 10000, longMaxLtvBps: 6000, longLiqLtvBps: 8000,
+  shortLiqMarginBps: 1500, longOpenFeeBps: 10, shortOpenFeeBps: 10, longAprBps: 200,
+  shortAprBps: 0, maxShortBorrowBps: 0, maxDeviationBps: 200,
+};
+const props = {
+  ticker: "NVDA", tokenSymbol: "NVDAc", side: "long", poolPrice: 100,
+  availableBalanceRaw: 0n, availableVaultLiquidityRaw: 10_000_000n,
+  availableSharesForShortRaw: 0n, totalLongSharesRaw: 0n, totalBorrowedSharesRaw: 0n,
+  riskPrice18Raw: 100n * 10n ** 18n, chainlinkPrice18Raw: 100n * 10n ** 18n,
+  isConnected: true, marketParams,
+};
+const render = (overrides) => renderToStaticMarkup(<OrderPanel {...props} {...overrides} />);
+const action = (html) => html.match(/<button[^>]+>[^<]*(?:BUY \/ OPEN LONG|Try again|Insufficient [^<]+|Market not available)<\/button>/)?.[0];
+
+beforeEach(() => {
+  funding = {
+    configured: true, netAmount: 9_876_543n, canExecute: true, canRetry: false, busy: false,
+    selector: <select aria-label="Funding asset"><option>ETH</option></select>,
+  };
+});
+
+test("the responsive market order form previews and validates quoted USDC with zero Base USDC", () => {
+  const html = render();
+  expect(html).toContain('aria-label="Funding asset"');
+  expect(html).toContain("$9.876543");
+  expect(html).toContain("$14.81"); // 1.5x exposure on quoted net
+  expect(action(html)).toContain("BUY / OPEN LONG");
+  expect(action(html)).not.toContain('disabled=""');
+  expect(fundingOptions.amount).toBe("100");
+  expect(fundingOptions.enabled).toBe(true);
+});
+
+test("Brokex liquidity and SDK readiness independently govern the market button", () => {
+  expect(action(render({ availableVaultLiquidityRaw: 1n }))).toContain("Insufficient Vault Liquidity");
+  expect(action(render({ availableVaultLiquidityRaw: 1n }))).toContain('disabled=""');
+  funding.canExecute = false;
+  expect(action(render())).toContain('disabled=""');
+});
+
+test("an unconfigured host uses its original USDC validation", () => {
+  funding.configured = false;
+  const html = render();
+  expect(html).not.toContain('aria-label="Funding asset"');
+  expect(action(html)).toContain("Insufficient balance");
+  expect(action(html)).toContain('disabled=""');
+});
+
+test("destination recovery remains available after source spend and respects market status", () => {
+  Object.assign(funding, { netAmount: null, canRetry: true });
+  expect(action(render())).not.toContain('disabled=""');
+  expect(action(render({ marketParams: { ...marketParams, opensPaused: true } }))).toContain('disabled=""');
+});
+
+
+test("dollar presets fill the selected token amount only when valuation is available", () => {
+  const eth = { address: "0x0000000000000000000000000000000000000000",
+    decimals: 18, chainId: 8453, balance: 2n * 10n ** 18n, balanceUsd: 5000, priceStatus: "fresh" };
+  expect(marginPresetInput(250, eth)).toBe("0.1");
+  expect(marginPresetInput(250, { ...eth, priceStatus: "unavailable" })).toBe(null);
+  expect(marginPresetInput(250, null)).toBe(null);
+});

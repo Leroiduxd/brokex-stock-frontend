@@ -3,10 +3,12 @@
 import { useState, useEffect } from "react";
 import { X } from "lucide-react";
 import type { VaultSummary } from "../../data/vaultData";
+import type { VaultDepositFunding } from "./VaultActionPanel";
 
 export type VaultActionSide = "deposit" | "withdraw";
 
 interface VaultDrawerProps {
+  depositFunding?: VaultDepositFunding;
   open: boolean;
   initialSide: VaultActionSide;
   summary: VaultSummary;
@@ -18,6 +20,7 @@ interface VaultDrawerProps {
 }
 
 export function VaultDrawer({
+  depositFunding,
   open,
   initialSide,
   summary,
@@ -28,11 +31,11 @@ export function VaultDrawer({
   onWithdraw,
 }: VaultDrawerProps) {
   const [side, setSide] = useState<VaultActionSide>(initialSide);
-  const [amount, setAmount] = useState("1000");
+  const [nativeAmount, setNativeAmount] = useState("1000");
 
   useEffect(() => {
     setSide(initialSide);
-    setAmount(
+    setNativeAmount(
       initialSide === "deposit"
         ? "1000"
         : lpBalance > 0
@@ -43,11 +46,18 @@ export function VaultDrawer({
 
   if (!open) return null;
 
+  const funding = side === "deposit" ? depositFunding : undefined;
+  const amount = funding ? funding.amount : nativeAmount;
+  const setAmount = funding ? funding.setAmount : setNativeAmount;
+  const setMaxDeposit = async () => {
+    const max = funding ? await funding.max() : usdcBalance.toFixed(2);
+    if (max != null) setAmount(max);
+  };
   const numericAmount = Math.max(0, Number(amount) || 0);
-  const estLpReceived = numericAmount / summary.lpPrice;
+  const estLpReceived = (funding ? Number(funding.netUsdc) : numericAmount) / summary.lpPrice;
   const estUsdcReceived = numericAmount * summary.lpPrice;
 
-  const canDeposit = numericAmount > 0 && numericAmount <= usdcBalance;
+  const canDeposit = funding ? !funding.busy && (funding.canRetry || funding.canExecute) : numericAmount > 0 && numericAmount <= usdcBalance;
   const canWithdraw = numericAmount > 0 && numericAmount <= lpBalance;
 
   return (
@@ -83,7 +93,7 @@ export function VaultDrawer({
               type="button"
               onClick={() => {
                 setSide("deposit");
-                setAmount("1000");
+                setNativeAmount("1000");
               }}
               className={`py-2 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer ${
                 side === "deposit"
@@ -97,7 +107,7 @@ export function VaultDrawer({
               type="button"
               onClick={() => {
                 setSide("withdraw");
-                setAmount(lpBalance > 0 ? lpBalance.toFixed(2) : "0");
+                setNativeAmount(lpBalance > 0 ? lpBalance.toFixed(2) : "0");
               }}
               className={`py-2 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer ${
                 side === "withdraw"
@@ -113,13 +123,15 @@ export function VaultDrawer({
             <div className="mt-4 space-y-4">
               <div>
                 <div className="flex items-center justify-between text-[11.5px] text-[#dbdee3]/55 mb-1.5">
-                  <span>Amount (USDC)</span>
+                  <span>Amount ({funding ? funding.selector : "USDC"})</span>
                   <button
                     type="button"
-                    onClick={() => setAmount(usdcBalance.toFixed(2))}
+                    onClick={setMaxDeposit}
                     className="font-mono-num text-[#dbdee3]/75 hover:text-[#dbdee3] cursor-pointer"
                   >
-                    Wallet: ${usdcBalance.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                    Wallet: {funding
+                      ? (funding.maxAmount ? `${funding.maxAmount} ${funding.symbol}` : "-")
+                      : `$${usdcBalance.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
                   </button>
                 </div>
                 <div className="flex items-center gap-2 px-3 h-[38px] rounded-lg bg-[#1b1d21] border border-[#dbdee3]/[0.1] focus-within:border-[#dbdee3]/30">
@@ -133,7 +145,7 @@ export function VaultDrawer({
                   />
                   <button
                     type="button"
-                    onClick={() => setAmount(usdcBalance.toFixed(2))}
+                    onClick={setMaxDeposit}
                     className="px-2 py-0.5 rounded bg-[#27292d] hover:bg-[#31343a] text-[10.5px] font-medium text-[#dbdee3] cursor-pointer shrink-0"
                   >
                     MAX
@@ -145,11 +157,12 @@ export function VaultDrawer({
                 <div className="flex justify-between">
                   <span className="text-[#dbdee3]/55">Estimated LP Received</span>
                   <span className="font-mono-num font-medium text-[#dbdee3]">
-                    {estLpReceived.toLocaleString("en-US", {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}{" "}
-                    {summary.lpSymbol}
+                    {funding && funding.netUsdc == null ? "-" : (
+                      <>{estLpReceived.toLocaleString("en-US", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })} {summary.lpSymbol}{funding && ` ($${funding.netUsdc})`}</>
+                    )}
                   </span>
                 </div>
                 <div className="flex justify-between">
@@ -222,12 +235,16 @@ export function VaultDrawer({
               type="button"
               disabled={!canDeposit}
               onClick={() => {
+                if (funding) {
+                  void funding.submit().catch(() => { /* Error is displayed below. */ });
+                  return;
+                }
                 onDeposit(numericAmount);
                 onClose();
               }}
               className="w-full h-[40px] rounded-lg text-[13px] font-semibold bg-[#549e55] hover:bg-[#4b8e4c] text-[#f3f5f4] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              Confirm Deposit
+              {funding?.busy ? (funding.statusMessage || "Confirming...") : "Confirm Deposit"}
             </button>
           ) : (
             <button
@@ -242,6 +259,7 @@ export function VaultDrawer({
               Confirm Withdrawal
             </button>
           )}
+          {funding?.error && <p role="alert" className="mt-2 text-[11px] text-[#db6973]">{funding.error}</p>}
         </div>
       </div>
     </div>

@@ -6,6 +6,7 @@ import { WagmiProvider } from "wagmi";
 import { RainbowKitProvider, darkTheme } from "@rainbow-me/rainbowkit";
 import "@rainbow-me/rainbowkit/styles.css";
 import { wagmiConfig } from "../lib/wagmi";
+import { BrokexFundingProvider } from "./BrokexFundingProvider";
 import { TxNotificationHost } from "./TxNotificationHost";
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -34,8 +35,10 @@ export function Providers({ children }: { children: ReactNode }) {
             overlayBlur: "small",
           })}
         >
-          {children}
-          <TxNotificationHost />
+          <BrokexFundingProvider>
+            {children}
+            <TxNotificationHost />
+          </BrokexFundingProvider>
         </RainbowKitProvider>
       </QueryClientProvider>
     </WagmiProvider>

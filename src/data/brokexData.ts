@@ -43,6 +43,7 @@ export interface StockAsset {
 }
 
 export interface Position {
+  assetAddress?: `0x${string}`;
   id: string;
   symbol: string;
   tokenSymbol: string;

@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useMemo, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { parseUnits } from "viem";
+import { isAddress, parseUnits } from "viem";
 import { Sidebar } from "../components/Sidebar";
 import { TerminalHeader } from "../components/TerminalHeader";
 import { LightweightStockChart } from "../components/LightweightStockChart";
@@ -20,6 +20,8 @@ import {
   tickerFromSymbol,
   type SupportedTicker,
 } from "../config/assets";
+import { useQueryClient } from "@tanstack/react-query";
+import { emitTxNotification } from "../lib/txNotifications";
 import { ORDER_TYPE } from "../config/brokexContracts";
 import {
   useBrokexAssets,
@@ -207,6 +209,7 @@ export function TradeTerminal({
   const yahooQuery = useYahooStock(asset.ticker);
   const onChain = useOnChainBalances(assetAddress);
   const tx = useBrokexTransactions();
+  const queryClient = useQueryClient();
   const vaultLiquidity = useVaultLiquidityApi();
   const tradingAsset = useTradingAssetApi(asset.tokenSymbol, assetAddress);
 
@@ -226,6 +229,8 @@ export function TradeTerminal({
       assetAddress,
       assetDecimals: cfg?.assetDecimals ?? 8,
       poolTickSpacing: cfg?.poolTickSpacing ?? 10,
+      pool: cfg && cfg.address.toLowerCase() === assetAddress?.toLowerCase() && isAddress(cfg.pool)
+        ? cfg.pool : undefined,
       active: cfg?.active ?? true,
       opensPaused: cfg ? !cfg.active : false,
       longEnabled,
@@ -354,6 +359,7 @@ export function TradeTerminal({
 
       return {
         id: `${p.asset}-${p.direction ?? "LONG"}-${idx}`,
+        assetAddress: isAddress(p.asset) ? p.asset : undefined,
         symbol: cfg.ticker,
         tokenSymbol: cfg.tokenSymbol,
         side: isLongPos ? "long" : "short",
@@ -529,6 +535,20 @@ export function TradeTerminal({
       window.removeEventListener("resize", updateIndicator);
     };
   }, [activeTab, selectedSymbol, positions.length, orders.length]);
+
+  const onLongConfirmed = async (txHash: string) => {
+    await Promise.all([
+      positionsQuery.refetch({ throwOnError: true }),
+      historyQuery.refetch({ throwOnError: true }),
+      tradingAsset.refetch({ throwOnError: true }),
+      vaultLiquidity.refetch({ throwOnError: true }),
+      queryClient.invalidateQueries({ queryKey: ["readContracts"] }),
+      queryClient.invalidateQueries({ queryKey: ["readContract"] }),
+    ]);
+    setActiveTab("Positions");
+    setTradeSubTab("Positions");
+    emitTxNotification({ type: "success", title: "Transaction confirmed", txHash });
+  };
 
   const handleOrderPanelSubmit = async ({
     side,
@@ -902,6 +922,7 @@ export function TradeTerminal({
             positions={visiblePositions}
             onClosePosition={handleClosePosition}
             onAddMargin={handleAddMargin}
+            onMarginConfirmed={onLongConfirmed}
             onCreateCloseOrder={handleCreateCloseOrder}
             embedded
           />
@@ -1296,6 +1317,7 @@ export function TradeTerminal({
                       txHash={tx.txHash}
                       txError={tx.errorMsg}
                       onSubmitOrder={handleOrderPanelSubmit}
+                      onLongConfirmed={onLongConfirmed}
                     />
                   );
                 })()}

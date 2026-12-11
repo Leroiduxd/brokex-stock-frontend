@@ -4,8 +4,16 @@ import { useState } from "react";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import type { VaultSummary } from "../../data/vaultData";
 import type { TxStage } from "../../hooks/useBrokexTransactions";
+import type { useBrokexFunding } from "../funding/BrokexFunding";
+
+export type VaultDepositFunding = ReturnType<typeof useBrokexFunding> & {
+  amount: string;
+  setAmount: (amount: string) => void;
+  netUsdc: string | null;
+};
 
 interface VaultActionPanelProps {
+  depositFunding?: VaultDepositFunding;
   summary: VaultSummary;
   usdcBalance: number | null;
   lpBalance: number | null;
@@ -24,6 +32,7 @@ interface VaultActionPanelProps {
 }
 
 export function VaultActionPanel({
+  depositFunding,
   summary,
   usdcBalance,
   lpBalance,
@@ -43,26 +52,33 @@ export function VaultActionPanel({
   const [mode, setMode] = useState<"deposit" | "withdraw">("deposit");
   const [depositKind, setDepositKind] = useState<"deposit" | "mint">("deposit");
   const [withdrawKind, setWithdrawKind] = useState<"fifo" | "withdraw" | "redeem">("fifo");
-  const [amountInput, setAmountInput] = useState("100");
+  const [nativeInput, setNativeInput] = useState("100");
 
+  const funding = mode === "deposit" && depositKind === "deposit" ? depositFunding : undefined;
+  const amountInput = funding ? funding.amount : nativeInput;
+  const setAmountInput = funding ? funding.setAmount : setNativeInput;
   const numericAmount = Math.max(0, Number(amountInput) || 0);
   const lpPrice = summary.lpPrice > 0 ? summary.lpPrice : 1;
-  const estShares = numericAmount / lpPrice;
+  const estShares = (funding ? Number(funding.netUsdc) : numericAmount) / lpPrice;
   const estUsdc = numericAmount * lpPrice;
+  const depositEstimate = funding && funding.netUsdc == null ? "-" : (
+    <>{estShares.toFixed(2)} {summary.lpSymbol}{funding && ` ($${funding.netUsdc})`}</>
+  );
 
   const isBusy =
+    depositFunding?.busy ||
     txStage === "switching_chain" ||
     txStage === "approving" ||
     txStage === "awaiting_signature" ||
     txStage === "confirming";
 
+  const displayHash = funding ? funding.confirmedHash : txHash;
   const canInstantWithdraw =
     summary.queuedWithdrawalUsdc === 0 && maxInstantWithdrawUsdc > 0;
 
-  const canSubmit =
-    !isBusy &&
-    numericAmount > 0 &&
-    (mode === "deposit"
+  const canSubmit = !isBusy && (funding
+    ? funding.canRetry || funding.canExecute
+    : numericAmount > 0 && (mode === "deposit"
       ? depositKind === "deposit"
         ? usdcBalance != null && numericAmount <= usdcBalance
         : usdcBalance != null && estUsdc <= usdcBalance
@@ -73,7 +89,7 @@ export function VaultActionPanel({
         lpBalance != null &&
         numericAmount <= lpBalance &&
         estUsdc <= maxInstantWithdrawUsdc
-      : lpBalance != null && numericAmount <= lpBalance);
+      : lpBalance != null && numericAmount <= lpBalance));
 
   const adjust = (dir: 1 | -1) => {
     const step = mode === "deposit" && depositKind === "deposit" ? 50 : 25;
@@ -84,7 +100,8 @@ export function VaultActionPanel({
   const handleSubmit = () => {
     if (!canSubmit) return;
     if (mode === "deposit") {
-      if (depositKind === "deposit") onDeposit(numericAmount);
+      if (funding) void funding.submit().catch(() => { /* Error is displayed below. */ });
+      else if (depositKind === "deposit") onDeposit(numericAmount);
       else onMint?.(numericAmount, estUsdc);
     } else {
       if (withdrawKind === "fifo") onRequestWithdrawal(numericAmount);
@@ -93,8 +110,9 @@ export function VaultActionPanel({
     }
   };
 
-  const maxLabel =
-    mode === "deposit"
+  const maxLabel = funding
+    ? (funding.maxAmount ? `${funding.maxAmount} ${funding.symbol}` : "-")
+    : mode === "deposit"
       ? usdcBalance != null
         ? `$${usdcBalance.toLocaleString("en-US", { maximumFractionDigits: 2 })}`
         : "-"
@@ -116,7 +134,7 @@ export function VaultActionPanel({
               type="button"
               onClick={() => {
                 setMode(m);
-                setAmountInput(m === "deposit" ? "100" : "50");
+                setNativeInput(m === "deposit" ? "100" : "50");
               }}
               className={`flex-1 py-1.5 rounded text-[11.5px] font-medium transition-colors cursor-pointer ${
                 active
@@ -211,7 +229,7 @@ export function VaultActionPanel({
           <span>
             {mode === "deposit"
               ? depositKind === "deposit"
-                ? "Amount (USDC)"
+                ? (funding ? <>Amount ({funding.selector})</> : "Amount (USDC)")
                 : `Target (${summary.lpSymbol})`
               : withdrawKind === "withdraw"
               ? "Amount (USDC)"
@@ -219,8 +237,11 @@ export function VaultActionPanel({
           </span>
           <button
             type="button"
-            onClick={() => {
-              if (mode === "deposit" && usdcBalance != null) {
+            onClick={async () => {
+              if (funding) {
+                const max = await funding.max();
+                if (max != null) funding.setAmount(max);
+              } else if (mode === "deposit" && usdcBalance != null) {
                 setAmountInput(
                   depositKind === "deposit"
                     ? usdcBalance.toFixed(2)
@@ -289,7 +310,7 @@ export function VaultActionPanel({
           <span className="font-mono-num text-[#f1f3f5] font-medium">
             {mode === "deposit"
               ? depositKind === "deposit"
-                ? `${estShares.toFixed(2)} ${summary.lpSymbol}`
+                ? depositEstimate
                 : `$${estUsdc.toFixed(2)}`
               : withdrawKind === "withdraw"
               ? `${estShares.toFixed(2)} ${summary.lpSymbol}`
@@ -335,7 +356,9 @@ export function VaultActionPanel({
             onClick={handleSubmit}
             className="w-full h-[36px] rounded-lg text-[12.5px] font-medium bg-[#dbdee3] hover:bg-white text-[#101216] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            {txStage === "switching_chain"
+            {funding?.busy
+              ? funding.statusMessage || "Confirming..."
+              : txStage === "switching_chain"
               ? "Switch to Base..."
               : txStage === "approving"
               ? "Approving USDC..."
@@ -367,15 +390,16 @@ export function VaultActionPanel({
         </div>
       )}
 
-      {txHash && (
+      {funding?.error && <p role="alert" className="text-[11px] text-[#db6973]">{funding.error}</p>}
+      {displayHash && (
         <div className="text-[11px] font-mono-num">
           <a
-            href={`https://basescan.org/tx/${txHash}`}
+            href={`https://basescan.org/tx/${displayHash}`}
             target="_blank"
             rel="noopener noreferrer"
             className="text-[#549e55] hover:underline"
           >
-            Tx: {txHash.slice(0, 10)}…{txHash.slice(-6)} ↗
+            Tx: {displayHash.slice(0, 10)}…{displayHash.slice(-6)} ↗
           </a>
         </div>
       )}
