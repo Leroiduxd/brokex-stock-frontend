@@ -1,0 +1,1123 @@
+/* Molded ivory TV cabinet with a recessed tube */
+.sim.section {
+  background: radial-gradient(
+    ellipse at 50% 59%,
+    #d9e8ff 4%,
+    #eff6ff 49%,
+    transparent 76%
+  );
+  border: 0;
+}
+.sim .wrap {
+  width: min(91%, 1150px);
+}
+.sim .center {
+  margin-bottom: 0;
+}
+.machine {
+  --ink: #fff;
+  --body: #e4edff;
+  --line: #b6d2ff42;
+  --mono: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  --tv-edge: clamp(12px, 1.55vw, 21px);
+  position: relative;
+  max-width: 1060px;
+  margin: clamp(24px, 2.4vw, 37px) auto 60px;
+  isolation: isolate;
+}
+.machine::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 -41px;
+  height: 53px;
+  z-index: -1;
+  background: radial-gradient(
+    ellipse,
+    #15192473 0,
+    #232a373d 49%,
+    transparent 71%
+  );
+  filter: blur(7px);
+}
+.machine::after {
+  content: "";
+  position: absolute;
+  inset: 99% 7% auto;
+  height: 27px;
+  z-index: -1;
+  background: linear-gradient(
+    90deg,
+    #181817,
+    #45413e 1%,
+    #17181a 5%,
+    #282829 10%,
+    transparent 10% 90%,
+    #181817 90%,
+    #464343 91%,
+    #17181a 95%,
+    #2b2a28
+  );
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    99.5% 100%,
+    90.5% 100%,
+    90% 0,
+    10% 0,
+    9.5% 100%,
+    0.5% 100%
+  );
+}
+.cabinet {
+  --plastic-face: #f0e8e2;
+  --plastic-edge: #e5dcd1;
+  --plastic-shadow: #aaa298;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(148px, 13.4vw, 179px);
+  position: relative;
+  padding: var(--tv-edge);
+  border-radius: 26px;
+  background: linear-gradient(
+    180deg,
+    #f6ede9,
+    #fef9f4 0.8%,
+    var(--plastic-face) 2%,
+    var(--plastic-edge) 9%,
+    #e8ded4 88%,
+    var(--plastic-edge) 98%,
+    #d0c7bd
+  );
+  border: 1px solid #d6cec1;
+  box-shadow:
+    inset 1px 3px 3px #fff9f4,
+    inset 0 -3px 4px #73645652,
+    inset -3px 0 5px #9484774a,
+    0 4px 0 var(--plastic-shadow),
+    0 6px 0 #a0988f,
+    0 10px 15px -6px #493b304d,
+    0 25px 41px -15px #3830394d;
+}
+.cabinet:before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--tv-edge) - 4px);
+  border-radius: 14px;
+  background: linear-gradient(
+    160deg,
+    #fef9f4,
+    #a0988f 28%,
+    #f6eee5 54%,
+    #b0a99e 90%
+  );
+  box-shadow:
+    0 1px 2px #fff,
+    -1px -2px 3px #73655b,
+    inset 0 0 0 1px #262323;
+}
+.bezel {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  padding: clamp(18px, 2.1vw, 30px);
+  border-radius: 11px 0 0 11px;
+  background: linear-gradient(
+    150deg,
+    #444340,
+    #222325 35%,
+    #17191b 65%,
+    #343332
+  );
+  box-shadow:
+    inset 0 2px 4px #0f0f10,
+    inset -2px 0 3px #070706;
+}
+.bezel:before {
+  content: "";
+  position: absolute;
+  inset: 10px;
+  border-radius: 9% / 15%;
+  background: linear-gradient(162deg, #111214, #000 38%, #232325 68%, #615f5a);
+  box-shadow:
+    inset 0 3px 4px #060706,
+    0 1px 1px #8f8878;
+}
+.screen {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 9% / 15%;
+  color: var(--ink);
+  background: radial-gradient(
+    ellipse at 52% 28%,
+    #153872,
+    #0a2453 65%,
+    #041433
+  );
+  box-shadow:
+    0 0 0 3px #0e1929,
+    0 -2px 6px 2px #101f35a8,
+    inset 0 0 21px #061129dc;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.screen:after,
+.screen:before,
+.staticBurst {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  border-radius: inherit;
+}
+.screen:after {
+  background:
+    repeating-linear-gradient(transparent 0 2px, #04102e13 2px 3px),
+    radial-gradient(ellipse 75% 30% at 20% 0%, #d3edff19, transparent 85%),
+    linear-gradient(125deg, #d5eaff0d, transparent 21% 76%, #c9dded06);
+  box-shadow:
+    inset 0 0 21px 5px #000b12aa,
+    inset 0 2px 4px #d4e4ff60;
+}
+.screen:before {
+  inset: 7px 11% auto 5%;
+  height: 12%;
+  border-radius: 50%;
+  background: linear-gradient(175deg, #f0f5ff22, transparent 62%);
+  filter: blur(3px);
+}
+.broadcast {
+  padding: 21px clamp(23px, 2.6vw, 38px);
+  transition:
+    transform 0.32s ease,
+    opacity 0.28s;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.machine[data-power="off"] .broadcast {
+  opacity: 0;
+  transform: scaleY(0.002);
+}
+.machine[data-power="off"] .screen {
+  background: radial-gradient(ellipse at 35% 20%, #2b3437, #101314 75%);
+}
+.wake {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: fit-content;
+  height: fit-content;
+  padding: 12px;
+  color: #fff;
+  font-size: 14px;
+}
+.staticBurst {
+  opacity: 0;
+  background:
+    url("data:image/svg+xml,%3Csvg width='140' height='110' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.68 .85' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath filter='url(%23n)' d='M0 0h140v110H0z'/%3E%3C/svg%3E"),
+    linear-gradient(
+      transparent 20%,
+      #f3f8ff99 25%,
+      #233f6aa1 38%,
+      transparent 50%
+    );
+  animation: tuneIn 0.32s steps(6) both;
+}
+@keyframes tuneIn {
+  from {
+    opacity: 0.83;
+    background-position:
+      0 0,
+      0 -100px;
+  }
+  to {
+    opacity: 0;
+    background-position:
+      79px 190px,
+      0 250px;
+  }
+}
+.hardware {
+  position: relative;
+  border-radius: 0 10px 10px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 14px;
+  color: var(--blue);
+  background: linear-gradient(
+    175deg,
+    #f6eee5,
+    var(--plastic-face) 9%,
+    #eee6de 58%,
+    #f4eae2 94%,
+    var(--plastic-edge)
+  );
+  box-shadow:
+    inset 1px 1px 2px #fff,
+    inset -1px -3px 3px var(--plastic-shadow),
+    -3px 0 3px #070707;
+}
+.radioName,
+.dialCaption,
+.powerLabel {
+  font-weight: 750;
+  text-shadow: 0 1px 0 #ffffff9e;
+}
+.radioName {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  letter-spacing: -0.05em;
+  font-size: clamp(13px, 1.1vw, 15px);
+  line-height: 1;
+  white-space: nowrap;
+}
+.radioName .ink {
+  width: 19px;
+  height: 20px;
+}
+.dialBank {
+  display: grid;
+  justify-items: center;
+  gap: 17px;
+  width: 100%;
+}
+.tuner {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+}
+.dialCaption,
+.powerLabel {
+  font: 650 10px/1.2 var(--heading);
+  text-transform: uppercase;
+  letter-spacing: 0.17em;
+}
+.rotary {
+  position: relative;
+  width: min(100%, 117px);
+  aspect-ratio: 1;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.rotary:active {
+  cursor: grabbing;
+}
+.rotary svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  font: 700 10.5px var(--heading);
+}
+.dialOuter,
+.dialInner {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.dialOuter {
+  position: absolute;
+  inset: 20%;
+  background: linear-gradient(155deg, #6a6967, #18191c 35% 70%, #414141);
+  box-shadow:
+    0 0 0 2px #141517,
+    0 2px 1px 2px #fff8,
+    0 5px 8px 1px #100f0e90,
+    inset 0 1px 2px #f4f3efaa;
+}
+.dialOuter:before {
+  content: "";
+  position: absolute;
+  inset: 5%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(#101011 0 3deg, #575856 4deg 5deg);
+}
+.dialInner {
+  position: absolute;
+  inset: 11%;
+  border: 1px solid #050609;
+  background: radial-gradient(circle at 47% 25%, #3b3d3f, #1c1c1e);
+  box-shadow:
+    0 0 1px 1px #b1b1a8,
+    inset 0 0 4px #0d0e0e;
+  transition: transform 0.29s cubic-bezier(0.15, 0.83, 0.3, 1.25);
+}
+.rotary:active .dialInner {
+  transition: none;
+}
+.dialInner i {
+  width: 25%;
+  height: 109%;
+  border-radius: 4px;
+  background: linear-gradient(
+    90deg,
+    #151618,
+    #525354 18%,
+    #282a2b 59%,
+    #121214
+  );
+  box-shadow:
+    2px 2px 4px #0009,
+    inset 0 1px 1px #e1e1dc8a;
+}
+.dialInner i:before {
+  content: "";
+  display: block;
+  width: 40%;
+  height: 26%;
+  margin: 1px auto 0;
+  background: #f7fbff;
+  border-radius: 1px;
+}
+.dialValue {
+  color: #eef6ff;
+  border: 1px solid #14110d;
+  border-radius: 4px;
+  background: #102749;
+  box-shadow:
+    inset 0 2px 4px #0b0703,
+    0 1px 1px #fff9;
+  font: 600 12px/1.6 var(--mono);
+  text-shadow: 0 0 6px #74b1ff94;
+  min-width: 78px;
+  text-align: center;
+  padding: 1px 5px;
+  margin-top: -3px;
+}
+.vents {
+  width: 92%;
+  flex: 1;
+  min-height: 74px;
+  background: repeating-linear-gradient(
+    180deg,
+    #56534f 0 1px,
+    #141514 1px 4px,
+    #fffc 4px 5px,
+    transparent 5px 8px
+  );
+  border-radius: 4px;
+  box-shadow: inset 2px 0 2px #2c251d5c;
+}
+.powerPanel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tvPower {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: #fff;
+  background: linear-gradient(160deg, #57575a, #1c1b19 75%);
+  box-shadow:
+    inset 0 2px 1px #ffffff4d,
+    0 0 0 2px #101011,
+    0 2px 1px 2px #fff7,
+    0 4px 5px #0008;
+}
+.tvPower:active {
+  transform: translateY(2px);
+}
+.powerPanel i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #3887ff;
+  box-shadow:
+    0 0 8px #2b81ff,
+    0 0 0 1px #245aa2,
+    inset 1px 1px 2px #c4eeff;
+}
+.machine[data-power="off"] .powerPanel i {
+  background: #a3afbf;
+  box-shadow: inset 1px 1px 2px #647696;
+}
+.machine[data-power="off"] .dialValue {
+  color: #a7b7cf;
+  text-shadow: none;
+}
+/* Broadcast graphics */
+.screenBar,
+.readout,
+.readout a,
+.editTV,
+.plot span {
+  display: flex;
+  align-items: center;
+}
+.screenBar {
+  gap: 14px;
+  padding: 3px 4px 13px;
+  border-bottom: 1px solid var(--line);
+  font-size: 17px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.085em;
+}
+.screenBar .channelID {
+  color: #ffffff;
+  text-shadow: 0 0 9px #7abcff77;
+  white-space: nowrap;
+}
+.screenBar small {
+  margin-left: auto;
+  font: 500 12px var(--mono);
+  letter-spacing: 0.06em;
+}
+.machine .terminal {
+  grid-template-columns: 37% minmax(0, 1fr);
+  margin: 0;
+  gap: 0;
+  flex: 1;
+  padding-block: 19px;
+  color: var(--ink);
+  background: none;
+  box-shadow: none;
+  border: 0;
+  border-radius: 0;
+}
+.machine .terminal > div {
+  padding: 0;
+}
+.machine .terminal .controls {
+  padding-right: clamp(16px, 1.8vw, 26px);
+  gap: 17px;
+  border-right: 1px solid var(--line);
+}
+.machine .tool {
+  gap: 9px;
+  color: var(--ink);
+}
+.machine .mark {
+  color: inherit;
+  width: 29px;
+  height: 23px;
+}
+.machine select {
+  color: inherit;
+  max-width: calc(100% - 86px);
+  background: transparent;
+  font: 600 clamp(14px, 1.18vw, 17px) var(--mono);
+}
+.machine option {
+  background: #0b2148;
+}
+.machine .tool button,
+.machine .levels button {
+  color: var(--body);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #c6daff0d;
+}
+.machine .switch {
+  --slide-gap: 7px;
+  --slide-color: var(--ink);
+  --slide-shadow: 0 0 12px #7aaaff46;
+  border-radius: 4px;
+  padding: 0;
+  background: none;
+}
+.machine .switch button {
+  min-height: 36px;
+  border-radius: 4px;
+  font-size: 15px;
+  color: var(--body);
+  border: 1px solid var(--line);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.machine .tool button:hover,
+.machine .levels button:hover,
+.machine .switch button:hover {
+  background: #d7eaff21;
+  border-color: #accbff;
+}
+.machine .switch button[aria-pressed="true"] {
+  color: #0c255b;
+  background: transparent;
+  box-shadow: none;
+}
+
+.machine .pair,
+.machine .funds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px 12px;
+}
+.machine label {
+  color: var(--body);
+  font:
+    500 13px/1.35 "Figtree Variable",
+    sans-serif;
+}
+.machine label b {
+  color: #fff;
+  font-family: var(--mono);
+}
+.machine input {
+  color: var(--ink);
+  padding: 9px 10px;
+  background: #0616327d;
+  border: 1px solid #b0caff60;
+  border-radius: 4px;
+  font: 500 16px/1.25 var(--mono);
+}
+.machine input::placeholder {
+  font-size: 13px;
+  color: #afc6e8;
+}
+.machine .funds input[type="range"] {
+  padding: 0;
+  accent-color: var(--ink);
+  background: transparent;
+  border: 0;
+  margin-top: 24px;
+}
+.machine .terminal .results {
+  padding-left: clamp(16px, 2vw, 29px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.machine .resultHead {
+  gap: 6px;
+}
+.machine .resultHead,
+.machine .resultHead small,
+.machine .summary,
+.machine .notes,
+.plot span {
+  font:
+    500 14px/1.4 "Figtree Variable",
+    sans-serif;
+}
+.machine .results strong,
+.machine .resultHead h3 {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.machine .resultHead h3 {
+  font-size: clamp(27px, 2.4vw, 36px);
+  color: var(--ink);
+  margin: 1px 0 0;
+  text-shadow: 0 0 14px #bcdcff6b;
+}
+.machine .positive,
+.machine .levels .positive {
+  color: var(--ink);
+}
+.machine .negative,
+.machine .levels .negative,
+.machine [role="alert"] {
+  color: #fff;
+}
+.machine .plot {
+  position: relative;
+  margin: 11px 0;
+}
+.machine .chart {
+  display: block;
+  margin: 0;
+  height: clamp(112px, 9vw, 142px);
+  cursor: ns-resize;
+  touch-action: none;
+  background:
+    linear-gradient(90deg, #c2dcff1c 1px, transparent 1px) left top/8.33% 100%,
+    linear-gradient(#c2dcff1c 1px, transparent 1px) left top/100% 20%,
+    #000b162b;
+  border-color: #c2dcff21;
+}
+.machine .chart polyline {
+  filter: drop-shadow(0 0 4px #7cabffdd);
+}
+.machine .chart circle:first-of-type {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: signal 2s ease-out infinite;
+}
+@keyframes signal {
+  from {
+    transform: scale(0.7);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+.plot span {
+  font-size: 11px;
+  gap: 3px;
+  position: absolute;
+  bottom: 2px;
+  left: 2px;
+  padding: 1px 4px;
+  background: #0a265aed;
+  color: #e0ebff;
+  pointer-events: none;
+}
+.machine .levels {
+  display: flex;
+  justify-content: flex-start;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.machine .levels button {
+  padding: 5px;
+  font: 550 12px/1.2 var(--mono);
+  overflow-wrap: anywhere;
+}
+.machine .summary {
+  margin-top: 13px;
+  padding-top: 12px;
+  gap: 8px 12px;
+  font-size: 13px;
+}
+.machine .summary strong {
+  font-size: 15px;
+  margin-top: 1px;
+}
+.machine .notes {
+  font-size: 12px;
+  margin-top: 11px;
+}
+.readout {
+  gap: 16px;
+  padding: 11px 3px 1px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+  font:
+    500 13px "Figtree Variable",
+    sans-serif;
+  color: var(--body);
+}
+.readout span {
+  margin-right: auto;
+}
+.readout a {
+  gap: 6px;
+  color: var(--ink);
+  font-weight: 550;
+}
+.readout a:hover {
+  text-decoration: underline;
+}
+.editTV {
+  display: none;
+}
+.machine :focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+.hardware :focus-visible {
+  outline-color: #0a3f77;
+}
+
+@media screen and (min-width: 1001px) and (max-height: 960px) {
+  .sim.section {
+    padding-top: 27px;
+  }
+  .sim .center > p {
+    margin-top: 7px;
+  }
+  .machine {
+    margin-top: 24px;
+  }
+  .bezel {
+    padding: 24px;
+  }
+  .machine .terminal {
+    padding-block: 15px;
+  }
+  .machine .chart {
+    height: 119px;
+  }
+  .broadcast {
+    padding-block: 17px;
+  }
+  .hardware {
+    padding-block: 15px;
+    gap: 12px;
+  }
+  .dialBank {
+    gap: 15px;
+  }
+  .rotary {
+    width: 109px;
+  }
+}
+@media screen and (max-width: 1100px) {
+  .sim .wrap {
+    width: 94%;
+  }
+  .machine .terminal {
+    grid-template-columns: 39% minmax(0, 1fr);
+  }
+  .machine .funds,
+  .machine .pair {
+    gap: 12px 9px;
+  }
+  .machine label {
+    font-size: 12px;
+  }
+  .machine .tool {
+    gap: 5px;
+  }
+  .machine select {
+    max-width: calc(100% - 74px);
+  }
+  .machine .levels button {
+    padding-inline: 4px;
+  }
+  .machine .summary strong {
+    font-size: 14px;
+  }
+  .hardware {
+    padding-inline: 10px;
+  }
+}
+@media screen and (max-width: 1000px) {
+  .machine {
+    --tv-edge: 14px;
+  }
+  .cabinet {
+    grid-template-columns: 100%;
+    border-radius: 20px;
+  }
+  .bezel {
+    border-radius: 10px 10px 0 0;
+    padding: 21px;
+  }
+  .bezel:before {
+    inset: 7px;
+  }
+  .hardware {
+    flex-direction: row;
+    gap: 20px;
+    padding: 12px 4%;
+    border-radius: 0 0 9px 9px;
+    box-shadow:
+      inset 1px 1px 2px #fff,
+      inset -1px -3px 3px var(--plastic-shadow),
+      0 -2px 3px #070707;
+  }
+  .radioName {
+    font-size: 16px;
+  }
+  .dialBank {
+    width: auto;
+    display: flex;
+    gap: 21px;
+  }
+  .tuner {
+    width: 95px;
+    flex: none;
+  }
+  .dialCaption {
+    font-size: 9px;
+  }
+  .rotary {
+    width: 84px;
+  }
+  .dialValue {
+    font-size: 11px;
+    min-width: 68px;
+    padding-block: 0;
+  }
+  .vents {
+    order: 1;
+    max-width: 190px;
+    height: 80px;
+  }
+  .powerPanel {
+    order: 2;
+    gap: 9px;
+  }
+  .machine .terminal {
+    padding-block: 14px;
+  }
+  .machine .terminal .controls {
+    gap: 15px;
+  }
+  .machine .resultHead,
+  .machine .resultHead small {
+    font-size: 13px;
+  }
+}
+@media screen and (max-width: 760px) {
+  .sim .wrap {
+    max-width: 565px;
+  }
+  .sim .center > p {
+    font-size: 15px;
+    max-width: 38ch;
+    text-wrap: balance;
+  }
+  .machine {
+    --tv-edge: 10px;
+    margin-top: 24px;
+    margin-bottom: 49px;
+  }
+  .machine::after {
+    height: 19px;
+  }
+  .machine::before {
+    bottom: -31px;
+  }
+  .cabinet {
+    border-radius: 16px;
+  }
+  .bezel {
+    padding: 14px;
+  }
+  .bezel:before {
+    inset: 5px;
+    border-radius: 11% / 8%;
+  }
+  .screen {
+    border-radius: 11% / 8%;
+  }
+  .broadcast {
+    padding: 17px clamp(15px, 4vw, 25px);
+  }
+  .screenBar {
+    font-size: 14px;
+    letter-spacing: 0.025em;
+    gap: 8px;
+    padding: 2px 1px 10px;
+  }
+  .screenBar small {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+  .machine .terminal {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto 1fr;
+    gap: 10px;
+    align-content: start;
+  }
+  .machine .terminal .controls {
+    display: contents;
+  }
+  .machine .tool,
+  .machine .funds,
+  .machine .pair,
+  .machine .terminal .results {
+    grid-column: 1/-1;
+  }
+  .machine select {
+    font-size: 16px;
+  }
+  .machine .tool {
+    gap: 10px;
+  }
+  .machine .switch button {
+    min-height: 34px;
+    font-size: 13px;
+    padding: 0 5px;
+  }
+  .editTV {
+    display: inline-flex;
+    font-size: 12px;
+    gap: 5px;
+    color: #fff;
+    border: 1px solid #c7daff82;
+    padding: 0 8px;
+    border-radius: 4px;
+  }
+  .machine .terminal .results {
+    padding: 0;
+    justify-content: flex-start;
+  }
+  .machine[data-edit="false"] :is(.funds, .pair),
+  .machine[data-edit="true"] :is(.plot, .levels, .summary) {
+    display: none;
+  }
+  .machine .funds,
+  .machine .pair {
+    gap: 10px 13px;
+  }
+  .machine input {
+    margin-top: 5px;
+    padding: 7px;
+  }
+  .machine label {
+    font-size: 13px;
+  }
+  .machine .resultHead,
+  .machine .resultHead small {
+    font-size: 12px;
+  }
+  .machine .resultHead h3 {
+    font-size: 25px;
+  }
+  .machine .results strong {
+    font-size: 15px;
+  }
+  .machine .plot {
+    margin: 8px 0;
+  }
+  .machine .chart {
+    height: 115px;
+  }
+  .machine .levels {
+    gap: 5px;
+  }
+  .machine .levels button {
+    font-size: 12px;
+    flex: 1 1 16%;
+    padding: 6px 5px;
+  }
+  .machine .summary {
+    gap: 5px 10px;
+    margin-top: 10px;
+    padding-top: 9px;
+    font-size: 12px;
+  }
+  .machine .summary strong {
+    font-size: 13px;
+  }
+  .machine .notes {
+    font-size: 12px;
+    margin-top: 9px;
+  }
+  .readout {
+    gap: 9px;
+    justify-content: space-between;
+    font-size: 12px;
+    padding: 10px 0 0;
+  }
+  .hardware {
+    padding: 12px 4%;
+    gap: 13px;
+  }
+  .radioName {
+    font-size: 0;
+    gap: 0;
+  }
+  .radioName .ink {
+    width: 26px;
+    height: 32px;
+  }
+  .dialBank {
+    gap: 8px;
+  }
+  .rotary {
+    width: min(100%, 79px);
+  }
+  .tuner {
+    width: 80px;
+  }
+  .vents {
+    min-height: 54px;
+    height: 67px;
+    max-width: 92px;
+    background-size: auto 7px;
+  }
+  .powerPanel {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .powerLabel {
+    display: none;
+  }
+}
+@media screen and (max-width: 430px) {
+  .radioName {
+    display: none;
+  }
+  .hardware {
+    padding-inline: 12px;
+    gap: 12px;
+  }
+  .vents {
+    max-width: 76px;
+  }
+  .machine .levels button {
+    font-size: 11px;
+    padding-inline: 4px;
+  }
+}
+@media screen and (max-width: 380px) {
+  .machine {
+    --tv-edge: 8px;
+  }
+  .bezel {
+    padding: 11px;
+  }
+  .broadcast {
+    padding: 15px 11px;
+  }
+  .screenBar {
+    font-size: 13px;
+  }
+  .editTV {
+    font-size: 11px;
+    padding-inline: 5px;
+  }
+  .editTV svg {
+    display: none;
+  }
+  .machine .switch {
+    --slide-gap: 5px;
+  }
+  .machine .terminal {
+    column-gap: 5px;
+  }
+  .machine label {
+    font-size: 12px;
+  }
+  .machine .levels button {
+    padding-inline: 4px;
+    font-size: 11px;
+  }
+  .machine .summary strong {
+    font-size: 12px;
+  }
+  .machine .summary {
+    font-size: 11px;
+  }
+  .machine .resultHead,
+  .machine .resultHead small {
+    font-size: 11px;
+  }
+  .machine .readout {
+    font-size: 11px;
+  }
+  .hardware {
+    gap: 8px;
+  }
+  .dialBank {
+    gap: 4px;
+  }
+  .tuner {
+    width: 78px;
+  }
+  .machine .chart {
+    height: 101px;
+  }
+}
+
+@media screen and (max-width: 1000px) {
+  .machine .levels button:nth-child(n + 6) {
+    flex: 1 1 42%;
+  }
+}

@@ -1,0 +1,418 @@
+.orders.section {
+  padding-top: 40px;
+}
+.city {
+  color: var(--blue);
+  border-radius: 20px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #d6e8fe url(/art/exchange.webp) 74% center/cover;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  padding: clamp(44px, 5vw, 76px) 6%;
+  gap: 7%;
+}
+.city::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(
+      95deg,
+      #e1f1ff 0%,
+      #e1f1ffed 31%,
+      #deefffd6 41%,
+      #deefff55 58%,
+      transparent 77%
+    ),
+    linear-gradient(10deg, #fff1ddc2, transparent 58%);
+}
+.orderKicker,
+.orderHead > span {
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+.orderKicker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #355986;
+  margin-bottom: 16px;
+}
+.orderKicker::before {
+  content: "";
+  width: 33px;
+  height: 2px;
+  background: #5883bd;
+}
+.orderCopy h2 {
+  font-size: clamp(37px, 3.8vw, 54px);
+  line-height: 1.07;
+  letter-spacing: -0.046em;
+}
+.orderCopy {
+  max-width: 436px;
+}
+.orderChoices {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-bottom: 1px solid #0b418c36;
+  margin: 27px 0 17px;
+}
+.orderChoices button {
+  font-size: 16px;
+  font-weight: 580;
+  color: #365578;
+  padding: 12px 0;
+}
+.orderChoices button:hover,
+.orderChoices button[aria-pressed="true"] {
+  color: var(--blue);
+}
+.orderChoices button[aria-pressed="true"] {
+  font-weight: 710;
+}
+.orderChoices i {
+  position: absolute;
+  height: 3px;
+  bottom: -1px;
+  width: 33.3333%;
+  background: var(--blue);
+  border-radius: 8px;
+  transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.orderCopy p {
+  font-size: clamp(16px, 1.3vw, 18px);
+  color: var(--ink);
+  display: grid;
+}
+.orderCopy p span {
+  grid-area: 1/1;
+}
+.orderCopy p span[aria-hidden="true"] {
+  visibility: hidden;
+}
+.orderCopy p span[aria-hidden="false"] {
+  animation: orderIntro 0.37s ease-out;
+}
+.orderCopy small {
+  display: block;
+  margin-top: 12px;
+  color: #415571;
+  font-size: 14px;
+}
+.orderCopy .link {
+  margin-top: 24px;
+}
+.orderPaper {
+  width: min(86%, 380px);
+  justify-self: center;
+  rotate: 4deg;
+  filter: drop-shadow(0 26px 26px #102e6640) drop-shadow(0 2px 3px #162b5a26);
+}
+.orderTicket {
+  --stub: 70px;
+  --pad: 8%;
+  --notch: calc(100% - var(--stub));
+  border-radius: 15px;
+  padding: 0 var(--pad);
+  background: linear-gradient(145deg, #fffefb 5%, #f3f9ff 72%, #fff5e4);
+  box-shadow: inset 0 0 0 1px #fff;
+  mask:
+    radial-gradient(circle at 0 var(--notch), transparent 9px, #000 10px)
+      intersect,
+    radial-gradient(circle at 100% var(--notch), transparent 9px, #000 10px);
+}
+.orderHead,
+.orderHead strong,
+.orderAmount,
+.orderLegend,
+.orderStub,
+.orderStub strong {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+.orderHead {
+  border-bottom: 1px solid #cad9ec;
+  padding: 24px 0 20px;
+}
+.orderHead strong {
+  font: 650 clamp(14px, 1.2vw, 17px) var(--heading);
+  letter-spacing: -0.03em;
+}
+.orderHead .mark {
+  width: 27px;
+  height: 23px;
+}
+.orderHead > span {
+  font-size: 10px;
+  letter-spacing: 0.085em;
+  color: #476286;
+}
+.orderAmount {
+  padding: 21px 0 12px;
+  color: #415b7e;
+  font-size: 15px;
+  font-weight: 550;
+}
+.orderAmount b {
+  display: block;
+  font: 600 40px/1.16 var(--heading);
+  letter-spacing: -0.05em;
+  color: var(--blue);
+}
+.replayOrder {
+  border: 1px solid #b8cfea;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: var(--blue);
+}
+.replayOrder:hover {
+  background: #dcecff;
+  transform: rotate(-26deg);
+}
+.orderPlot {
+  display: block;
+  width: 100%;
+  background:
+    linear-gradient(#c0d4ef55 1px, transparent 1px) 0 0 / 100% 25%,
+    linear-gradient(90deg, #c0d4ef55 1px, transparent 1px) 0 0 / 12.5% 100%;
+}
+.orderLegend {
+  font-size: 13px;
+  font-weight: 550;
+  color: #435d7e;
+  padding: 10px 0 23px;
+}
+.orderLegend span:last-child {
+  color: #15499a;
+}
+.orderStub {
+  height: var(--stub);
+  border-top: 1.5px dashed #9ab4d6;
+  position: relative;
+}
+.orderStub strong {
+  font: 650 16px var(--heading);
+  letter-spacing: -0.04em;
+  gap: 5px;
+}
+.orderStub .ink {
+  mask-image: url(/logos/brokex.svg);
+  width: 22px;
+  height: 22px;
+}
+.orderStub > i {
+  height: 26px;
+  width: 28%;
+  background: repeating-linear-gradient(
+    90deg,
+    #0d3272 0 2px,
+    transparent 2px 5px,
+    #0d3272 5px 6px,
+    transparent 6px 8px,
+    #0d3272 8px 12px,
+    transparent 12px 15px,
+    #0d3272 15px 16px,
+    transparent 16px 19px
+  );
+}
+.city.visible .orderPaper {
+  animation: orderFloat 1.8s ease-in-out;
+}
+.city.visible .orderTicket {
+  animation: orderIntro 0.58s cubic-bezier(0.15, 0.8, 0.25, 1);
+}
+.city.visible .orderTrace {
+  stroke-dasharray: 1;
+  animation: orderDraw 1.65s 0.22s ease-in-out backwards;
+}
+.city.visible .orderWash {
+  animation: orderFade 0.6s 1.4s backwards;
+}
+.city.visible .orderPoint {
+  animation: orderFade 0.24s 1.78s backwards;
+}
+.city.visible .orderPoint circle:first-child {
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: orderPing 2.4s 1.8s infinite;
+}
+@keyframes orderFloat {
+  50% {
+    translate: 0 -8px;
+    rotate: 2.6deg;
+  }
+}
+@keyframes orderIntro {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes orderDraw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes orderFade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes orderPing {
+  0%,
+  100% {
+    scale: 0.75;
+    opacity: 0.3;
+  }
+  70% {
+    scale: 1.28;
+    opacity: 0.09;
+  }
+}
+.still .replayOrder {
+  display: none;
+}
+.loanEstimate > div {
+  display: flex;
+  align-items: end;
+  gap: 14px;
+  flex-wrap: wrap;
+  color: var(--blue);
+  margin-top: 12px;
+}
+.loanEstimate input,
+.loanEstimate select {
+  display: block;
+  margin-top: 5px;
+  background: white;
+  border: 1px solid #bdcfe8;
+  border-radius: 7px;
+  padding: 7px;
+  width: 125px;
+  font-size: 16px;
+}
+.loanEstimate output {
+  padding-bottom: 7px;
+  font-weight: 600;
+}
+@media (max-width: 1000px) {
+  .city {
+    padding: 42px 4%;
+    gap: 4%;
+  }
+  .orderPaper {
+    width: 93%;
+  }
+  .orderHead > span {
+    font-size: 9px;
+  }
+  .orderChoices button {
+    font-size: 14px;
+  }
+  .orderTicket {
+    --pad: 6%;
+    --stub: 61px;
+  }
+  .orderCopy small {
+    font-size: 13px;
+  }
+}
+@media (max-width: 760px) {
+  .orders.section {
+    padding-top: 22px;
+  }
+  .city {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    padding: 25px 6% 30px;
+    background-size: auto 68%;
+    background-position: 81% bottom;
+    background-repeat: no-repeat;
+  }
+  .city::before {
+    background: linear-gradient(
+      #e3f2ff 0%,
+      #e1f1ff 35%,
+      #dfedffe8 46%,
+      #dfedff40 65%,
+      transparent 83%
+    );
+  }
+  .orderCopy {
+    width: 100%;
+    max-width: 440px;
+  }
+  .orderCopy h2 {
+    font-size: clamp(31px, 8.4vw, 39px);
+  }
+  .orderKicker {
+    font-size: 11px;
+    margin-bottom: 13px;
+  }
+  .orderChoices {
+    margin: 12px 0 12px;
+  }
+  .orderCopy p {
+    line-height: 1.45;
+  }
+  .orderCopy .link {
+    margin-top: 18px;
+  }
+  .orderPaper {
+    width: min(91%, 330px);
+    rotate: 3deg;
+  }
+  .orderHead {
+    padding: 17px 0 14px;
+  }
+  .orderAmount {
+    padding: 14px 0 10px;
+    font-size: 14px;
+  }
+  .orderAmount b {
+    font-size: 34px;
+  }
+  .orderLegend {
+    padding: 9px 0 15px;
+    font-size: 12px;
+  }
+  .orderStub strong {
+    font-size: 14px;
+  }
+  .orderTicket {
+    --stub: 55px;
+  }
+}
+@media (max-width: 390px) {
+  .orderHead strong {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .orderHead .mark {
+    width: 20px;
+  }
+  .orderHead > span {
+    font-size: 8px;
+    letter-spacing: 0.04em;
+  }
+  .orderChoices button {
+    font-size: 13px;
+  }
+  .orderLegend {
+    font-size: 11px;
+  }
+}

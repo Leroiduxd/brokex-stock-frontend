@@ -1,0 +1,408 @@
+.sim .center,
+.layerHeading {
+  margin-bottom: 42px;
+}
+.center h2 em {
+  color: #4976ba;
+}
+.travelTools,
+.travelTools button,
+.travelTools span,
+.storyText h3,
+.storyText small {
+  display: flex;
+  align-items: center;
+}
+.flight {
+  --stage: clamp(455px, min(68svh, 49vw), 655px);
+  height: calc(var(--stage) + 320svh);
+}
+.observatory {
+  position: sticky;
+  top: max(var(--nav), calc((100svh - var(--stage) + var(--nav)) / 2));
+  background:
+    radial-gradient(ellipse at 75% 69%, #174078a8, transparent 46%),
+    linear-gradient(116deg, #021332, #071f49);
+  height: var(--stage);
+  overflow: hidden;
+  color: white;
+}
+.observatory:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("/art/harbor.webp") center bottom/cover;
+  mix-blend-mode: luminosity;
+  opacity: 0.075;
+  pointer-events: none;
+}
+.floors {
+  height: 100%;
+  display: grid;
+  grid-template-columns: 48% 1fr 32px;
+  align-items: center;
+  position: relative;
+}
+.story {
+  position: relative;
+  z-index: 1;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.storyText {
+  animation: describe 0.52s both;
+}
+.storyText small {
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  color: #aacbff;
+  font-size: 12px;
+  gap: 12px;
+  font-weight: 550;
+}
+.storyText small i {
+  width: 30px;
+  height: 1px;
+  background: #7290be;
+}
+.storyText h3 {
+  gap: 12px;
+  color: white;
+  font-size: clamp(26px, 2.4vw, 36px);
+  margin: 20px 0 17px;
+  min-height: 44px;
+}
+.storyText img {
+  height: 34px;
+  width: 33px;
+  object-fit: contain;
+  filter: brightness(0) invert(1);
+}
+.storyText img.floorWord {
+  width: auto;
+  max-width: 225px;
+  height: 36px;
+  object-position: left;
+}
+.storyText p {
+  font-size: clamp(16px, 1.32vw, 20px);
+  color: #e0e9fa;
+  line-height: 1.75;
+  max-width: 520px;
+  min-height: 7em;
+}
+.travelTools {
+  position: absolute;
+  bottom: 9%;
+  gap: 10px;
+  font-size: 14px;
+  color: #c0d0e7;
+}
+.travelTools button {
+  border: 1px solid #ffffff59;
+  color: white;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  justify-content: center;
+}
+.travelTools button:hover:not(:disabled) {
+  background: #ffffff21;
+}
+.travelTools span {
+  gap: 7px;
+  margin-left: 10px;
+}
+.travelTools a {
+  font-size: 13px;
+  border-bottom: 1px solid #b4c8eb77;
+  margin-left: 16px;
+}
+.floorKeys {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  z-index: 2;
+}
+.floorKeys button {
+  width: 32px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+}
+.floorKeys span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #a2b9de80;
+  transition: 0.3s;
+}
+.floorKeys button:hover span {
+  background: #bad6ff;
+}
+.floorKeys button[aria-pressed="true"] span {
+  background: white;
+  box-shadow: 0 0 0 4px #ffffff30;
+  scale: 1.2;
+}
+.shaft {
+  align-self: stretch;
+  position: relative;
+  overflow: hidden;
+  container-type: size;
+}
+.shaft canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+}
+.shaft.liveTower canvas {
+  opacity: 1;
+}
+.liveTower .miniature {
+  opacity: 0;
+}
+.shaft::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse closest-side, #3b88ff52, transparent);
+}
+.elevation {
+  position: absolute;
+  width: min(100%, 100cqh);
+  aspect-ratio: 1;
+  bottom: -1%;
+  left: 50%;
+  translate: -50% 0;
+  pointer-events: none;
+  visibility: hidden;
+  transition:
+    transform 0.85s cubic-bezier(0.44, 0.04, 0.17, 1),
+    visibility 0s 0.85s;
+}
+.elevation:has([data-pos="here"]) {
+  visibility: visible;
+  transition-delay: 0s;
+}
+.elevation:nth-last-child(2):has([data-pos="here"]) {
+  translate: -50% var(--exit, 0%);
+}
+.elevation:not(:first-child) .miniature {
+  transform: translateY(-4%) scale(1.055);
+  transform-origin: 50% 0;
+}
+/* The square window still shows only the original camera frame. The
+   10:7 render continues below the window until the next level rises. */
+.elevation:has([data-pos="above"]) {
+  transform: translateY(-148%);
+}
+.elevation:has([data-pos="below"]) {
+  transform: translateY(115cqh);
+}
+.miniature {
+  position: absolute;
+  inset: 0;
+}
+.miniature img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.miniature img,
+.shaft.liveTower canvas {
+  filter: saturate(1.13) contrast(1.04);
+}
+.shaft.playing:not(.liveTower) .miniature {
+  animation: towerFloat 4.8s ease-in-out infinite paused;
+}
+.shaft.playing:not(.liveTower) .miniature:has([data-pos="here"]) {
+  animation-play-state: running;
+}
+.shaft.playing:not(.liveTower) .miniature:has([data-pos="here"])::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  aspect-ratio: 7/10;
+  mask: var(--silhouette) center / contain no-repeat;
+  background: linear-gradient(
+      110deg,
+      transparent 39%,
+      #a1ddff30 47%,
+      #fff8df55 49%,
+      #ffffff12 52%,
+      transparent 60%
+    )
+    100% 0 / 325% 100% no-repeat;
+  animation: towerLight 5.6s ease-in-out infinite;
+}
+@keyframes towerFloat {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -1.85%;
+  }
+}
+@keyframes towerLight {
+  0%,
+  12% {
+    background-position: 100% 0;
+  }
+  70%,
+  100% {
+    background-position: 0 0;
+  }
+}
+@keyframes describe {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (min-width: 761px) and (max-width: 1000px) {
+  .mast .brand {
+    font-size: 18px;
+  }
+  .mast nav {
+    gap: 1.15vw;
+    font-size: 13px;
+  }
+  .mast .btn {
+    font-size: 13px;
+    padding: 0 10px;
+  }
+}
+@media (max-width: 980px) {
+  .travelTools span {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .layerHeading,
+  .sim .center {
+    margin-bottom: 28px;
+  }
+  .flight {
+    --stage: clamp(545px, min(150vw, 83svh), 635px);
+    height: calc(var(--stage) + 225svh);
+  }
+  .floors {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 90%;
+  }
+  .story {
+    padding: 24px 0 0;
+    justify-content: flex-start;
+  }
+  .storyText h3 {
+    font-size: 25px;
+    margin: 9px 0;
+    min-height: 30px;
+  }
+  .storyText small {
+    font-size: 10px;
+  }
+  .storyText p {
+    min-height: 7.5em;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .storyText img,
+  .storyText img.floorWord {
+    height: 25px;
+    max-width: 160px;
+  }
+  .travelTools {
+    position: static;
+    margin-top: 13px;
+  }
+  .travelTools button {
+    width: 34px;
+    height: 34px;
+  }
+  .floorKeys {
+    position: absolute;
+    right: 0;
+    bottom: 3%;
+    height: 46%;
+    justify-content: center;
+  }
+  .floorKeys button {
+    height: 10.8%;
+    min-height: 24px;
+  }
+  .shaft {
+    flex: 1;
+    margin-right: 32px;
+  }
+}
+@media (min-width: 500px) and (max-width: 760px) {
+  .storyText p {
+    min-height: 6em;
+  }
+}
+@media (max-width: 380px) {
+  .storyText p {
+    font-size: 14px;
+  }
+}
+@media (max-height: 630px), (prefers-reduced-motion: reduce) {
+  .flight {
+    height: auto;
+  }
+  .observatory {
+    position: relative;
+    top: 0;
+  }
+  .travelTools span {
+    display: none;
+  }
+}
+
+.sim.section {
+  padding-top: clamp(24px, 3.2vw, 46px);
+}
+.sim .center {
+  margin-bottom: 30px;
+}
+.sim .center > p {
+  margin-top: 11px;
+}
+.layerHeading {
+  padding-top: 28px;
+}
+.flight.manual {
+  height: auto;
+}
+.flight.manual .observatory {
+  position: relative;
+  top: 0;
+}
+.flight.manual .travelTools span {
+  display: none;
+}
+.shaft {
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+}
+.shaft:active {
+  cursor: grabbing;
+}
+.storyText img[alt="Chainlink"] {
+  transform: scale(1.46);
+  transform-origin: left;
+}
