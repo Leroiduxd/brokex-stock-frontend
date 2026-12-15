@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { parseAbi } from "viem";
 import { usePublicClient } from "wagmi";
 import {
   AERODROME_QUOTER_V2_ADDRESS,
@@ -10,11 +11,18 @@ import {
   BROKEX_CONTRACTS,
 } from "../config/brokexContracts";
 
+// dromos-labs/metadex-slipstream-public, deployment-addresses/cl-base.json.
+const METAQUOTER = "0x1dDfeC5058180C207F55BB77D95AcDd0d8227868";
+const METAQUOTER_ABI = parseAbi([
+  "function quoteExactInputSingleV3(address pool, address tokenIn, uint256 amountIn, uint160 sqrtPriceLimitX96) returns (uint256, uint160, uint32)",
+]);
+
 export interface AerodromeQuoteParams {
   enabled: boolean;
   side: "long" | "short";
   assetAddress: `0x${string}` | null;
   tickSpacing: number;
+  registeredPool?: `0x${string}`;
   usdcAmountRaw: bigint; // usdcToSwap for LONG, targetNotionalUsdc for SHORT
 }
 
@@ -27,30 +35,41 @@ export function useAerodromeQuote(params: AerodromeQuoteParams) {
     return () => clearTimeout(t);
   }, [params.usdcAmountRaw]);
 
-  return useQuery<{
-    quotedShares: bigint | null;
-    insufficientLiquidity: boolean;
-  }>({
-    queryKey: [
-      "aerodrome-quote",
-      params.side,
-      params.assetAddress ?? "none",
-      params.tickSpacing,
-      debouncedAmount.toString(),
-    ],
-    enabled: Boolean(
-      params.enabled &&
-        params.assetAddress &&
-        debouncedAmount > 0n &&
-        publicClient
-    ),
+  // The funded preview can use the exact quote already fetched by its call builder.
+  const amount = params.registeredPool ? params.usdcAmountRaw : debouncedAmount;
+  return useQuery({
+    ...aerodromeQuoteOptions(publicClient, { ...params, usdcAmountRaw: amount }),
+    enabled: Boolean(params.enabled && params.assetAddress && amount > 0n && publicClient),
+  });
+}
+
+// The order preview and the executable openLong bound share the exact-input market quote.
+export function aerodromeQuoteOptions(
+  publicClient: ReturnType<typeof usePublicClient>,
+  params: Omit<AerodromeQuoteParams, "enabled">
+) {
+  return {
+    queryKey: ["aerodrome-quote", params.side, params.assetAddress ?? "none", params.tickSpacing, params.registeredPool ?? "default", params.usdcAmountRaw.toString()],
     staleTime: 8_000,
-    retry: false,
+    retry: false as const,
     queryFn: async () => {
-      if (!publicClient || !params.assetAddress || debouncedAmount <= 0n) {
+      if (!publicClient || !params.assetAddress || params.usdcAmountRaw <= 0n) {
         return { quotedShares: null, insufficientLiquidity: false };
       }
       try {
+        if (params.side === "long" && params.registeredPool) {
+          const { result: [shares, sqrtPriceAfter] } = await publicClient.simulateContract({
+            address: METAQUOTER,
+            abi: METAQUOTER_ABI,
+            functionName: "quoteExactInputSingleV3",
+            args: [params.registeredPool, BROKEX_CONTRACTS.usdc, params.usdcAmountRaw, 0n],
+          });
+          // With no price limit an exhausted CL pool stops one unit inside a TickMath extreme.
+          const exhausted = sqrtPriceAfter === 4295128740n ||
+            sqrtPriceAfter === 1461446703485210103287273052203988822378723970341n;
+          return { quotedShares: shares, insufficientLiquidity: shares === 0n || exhausted };
+        }
+
         if (params.side === "long") {
           const { result } = await publicClient.simulateContract({
             address: AERODROME_QUOTER_V2_ADDRESS,
@@ -60,7 +79,7 @@ export function useAerodromeQuote(params: AerodromeQuoteParams) {
               {
                 tokenIn: BROKEX_CONTRACTS.usdc,
                 tokenOut: params.assetAddress,
-                amountIn: debouncedAmount,
+                amountIn: params.usdcAmountRaw,
                 tickSpacing: params.tickSpacing,
                 sqrtPriceLimitX96: 0n,
               },
@@ -80,7 +99,7 @@ export function useAerodromeQuote(params: AerodromeQuoteParams) {
             {
               tokenIn: params.assetAddress,
               tokenOut: BROKEX_CONTRACTS.usdc,
-              amount: debouncedAmount,
+              amount: params.usdcAmountRaw,
               tickSpacing: params.tickSpacing,
               sqrtPriceLimitX96: 0n,
             },
@@ -94,5 +113,5 @@ export function useAerodromeQuote(params: AerodromeQuoteParams) {
         return { quotedShares: null, insufficientLiquidity: false };
       }
     },
-  });
+  };
 }

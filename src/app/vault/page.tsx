@@ -1,12 +1,15 @@
 "use client";
 
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { useReadContracts } from "wagmi";
+import { useQueryClient } from "@tanstack/react-query";
 import { formatUnits } from "viem";
 import { Sidebar } from "../../components/Sidebar";
 import { TerminalHeader } from "../../components/TerminalHeader";
+import { useBrokexFunding } from "../../components/funding/BrokexFunding";
+import { emitTxNotification } from "../../lib/txNotifications";
 import { VaultDrawer, type VaultActionSide } from "../../components/vault/VaultDrawer";
 import { VaultOverviewV2 } from "../../components/vault/VaultOverviewV2";
 import { VaultAssetsTab } from "../../components/vault/VaultAssetsTab";
@@ -15,6 +18,7 @@ import { VaultHoldersTab } from "../../components/vault/VaultHoldersTab";
 import { VaultActivityTab } from "../../components/vault/VaultActivityTab";
 import { VaultProtocolTab } from "../../components/vault/VaultProtocolTab";
 import { VaultHealthCard } from "../../components/vault/VaultHealthCard";
+import { vaultDepositCall } from "../../components/vault/vaultDeposit";
 import { VaultActionPanel } from "../../components/vault/VaultActionPanel";
 import {
   STOCK_REGISTRY,
@@ -82,6 +86,36 @@ export default function VaultPage() {
   const [activeTab, setActiveTab] = useState<VaultTab>("Overview");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerSide, setDrawerSide] = useState<VaultActionSide>("deposit");
+
+  const [depositAmount, setDepositAmount] = useState("100");
+  const queryClient = useQueryClient();
+  const owner = onChain.address;
+  const buildDepositCalls = useCallback(async (amount: bigint) => {
+    if (!owner) throw new Error("Connect wallet first");
+    return [vaultDepositCall(amount, owner)];
+  }, [owner]);
+  const onDepositConfirmed = useCallback(async (txHash: string) => {
+    await Promise.all([
+      "readContracts", "brokex-vault-overview", "brokex-vault-performance",
+      "brokex-vault-liquidity", "brokex-vault-balance-sheet", "brokex-vault-holders",
+      "brokex-vault-operations", "brokex-fifo-overview", "brokex-protocol-activity",
+    ].map(key => queryClient.invalidateQueries({ queryKey: [key] }, { throwOnError: true })));
+    emitTxNotification({ type: "success", title: "Transaction confirmed", txHash });
+    setDrawerOpen(false);
+  }, [queryClient]);
+  const funding = useBrokexFunding({
+    actionKey: "vault-deposit",
+    spender: BROKEX_CONTRACTS.vault,
+    amount: depositAmount,
+    buildCalls: buildDepositCalls,
+    onConfirmed: onDepositConfirmed,
+  });
+  const depositFunding = funding.configured ? {
+    ...funding,
+    amount: depositAmount,
+    setAmount: setDepositAmount,
+    netUsdc: funding.netAmount == null ? null : formatUnits(funding.netAmount, 6),
+  } : undefined;
 
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [indicator, setIndicator] = useState<{ left: number; width: number }>({
@@ -564,6 +598,7 @@ export default function VaultPage() {
   };
 
   const openVaultDrawer = (side: VaultActionSide) => {
+    if (side === "deposit" && !funding.busy && !funding.canRetry) setDepositAmount("1000");
     setDrawerSide(side);
     setDrawerOpen(true);
   };
@@ -698,6 +733,7 @@ export default function VaultPage() {
                         txStage={tx.stage}
                         txHash={tx.txHash}
                         txError={tx.errorMsg}
+                        depositFunding={depositFunding}
                         onDeposit={handleDeposit}
                         onMint={handleMint}
                         onWithdrawInstant={handleWithdrawInstant}
@@ -759,6 +795,7 @@ export default function VaultPage() {
                   txStage={tx.stage}
                   txHash={tx.txHash}
                   txError={tx.errorMsg}
+                  depositFunding={depositFunding}
                   onDeposit={handleDeposit}
                   onMint={handleMint}
                   onWithdrawInstant={handleWithdrawInstant}
@@ -833,6 +870,7 @@ export default function VaultPage() {
         usdcBalance={onChain.usdcBalance ?? 0}
         lpBalance={onChain.lpBalance ?? 0}
         onClose={() => setDrawerOpen(false)}
+        depositFunding={depositFunding}
         onDeposit={handleDeposit}
         onWithdraw={handleRequestWithdrawal}
       />

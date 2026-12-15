@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useReadContract, useReadContracts } from "wagmi";
 import {
   BROKEX_CHAIN_ID,
@@ -276,6 +276,18 @@ export function useTradingOverview() {
     refetchInterval: 15_000,
     staleTime: 10_000,
   });
+}
+
+export async function refreshAfterTrade(client: QueryClient) {
+  // Market data and history have their own polling. A slow or failed feed
+  // must not hold up a confirmed position or order update.
+  for (const key of ["brokex-vault-liquidity", "brokex-trading-asset", "brokex-trading-history", "readContracts", "readContract"]) {
+    void client.invalidateQueries({ queryKey: [key] });
+  }
+  await Promise.all([
+    client.invalidateQueries({ queryKey: ["brokex-trading-positions"] }, { throwOnError: true }),
+    client.invalidateQueries({ queryKey: ["brokex-trading-orders"] }, { throwOnError: true }),
+  ]);
 }
 
 export function useTradingPositions(trader?: string | null) {

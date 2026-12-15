@@ -43,6 +43,8 @@ export interface StockAsset {
 }
 
 export interface Position {
+  owner?: `0x${string}`;
+  assetAddress?: `0x${string}`;
   id: string;
   symbol: string;
   tokenSymbol: string;
@@ -78,6 +80,7 @@ export type BrokexOrderType =
 export type OrderStatus = "Active" | "Executed" | "Cancelled" | "Expired";
 
 export interface OrderItem {
+  owner?: `0x${string}`;
   id: string;
   orderId: string;
   symbol: string;

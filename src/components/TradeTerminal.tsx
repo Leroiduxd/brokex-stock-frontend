@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useMemo, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { parseUnits } from "viem";
+import { encodeFunctionData, isAddress, parseUnits } from "viem";
 import { Sidebar } from "../components/Sidebar";
 import { TerminalHeader } from "../components/TerminalHeader";
 import { LightweightStockChart } from "../components/LightweightStockChart";
@@ -20,7 +20,11 @@ import {
   tickerFromSymbol,
   type SupportedTicker,
 } from "../config/assets";
-import { ORDER_TYPE } from "../config/brokexContracts";
+import { useQueryClient } from "@tanstack/react-query";
+import { emitTxNotification } from "../lib/txNotifications";
+import { useBrokexFundingSession } from "./BrokexFundingProvider";
+import { PositionAction, PositionWallet } from "./funding/PositionAction";
+import { BROKEX_ROUTER_ABI, ORDER_TYPE } from "../config/brokexContracts";
 import {
   useBrokexAssets,
   useChainlinkOracle,
@@ -31,6 +35,7 @@ import {
   type ChartTimeframe,
 } from "../hooks/useMarketData";
 import {
+  refreshAfterTrade,
   useBrokexConfig,
   useBrokexWebSocketSync,
   useTradingAssetApi,
@@ -207,6 +212,7 @@ export function TradeTerminal({
   const yahooQuery = useYahooStock(asset.ticker);
   const onChain = useOnChainBalances(assetAddress);
   const tx = useBrokexTransactions();
+  const queryClient = useQueryClient();
   const vaultLiquidity = useVaultLiquidityApi();
   const tradingAsset = useTradingAssetApi(asset.tokenSymbol, assetAddress);
 
@@ -226,6 +232,8 @@ export function TradeTerminal({
       assetAddress,
       assetDecimals: cfg?.assetDecimals ?? 8,
       poolTickSpacing: cfg?.poolTickSpacing ?? 10,
+      pool: cfg && cfg.address.toLowerCase() === assetAddress?.toLowerCase() && isAddress(cfg.pool)
+        ? cfg.pool : undefined,
       active: cfg?.active ?? true,
       opensPaused: cfg ? !cfg.active : false,
       longEnabled,
@@ -262,6 +270,10 @@ export function TradeTerminal({
   const walletConnected = onChain.isConnected;
   const effectiveUsdcBalance = walletConnected ? onChain.usdcBalance : null;
 
+  const { embeddedAddress } = useBrokexFundingSession();
+  const embeddedPositions = useTradingPositions(embeddedAddress);
+  const embeddedOrders = useTradingOrders(embeddedAddress);
+  const embeddedHistory = useTradingHistory(embeddedAddress);
   const positionsQuery = useTradingPositions(onChain.address);
   const ordersQuery = useTradingOrders(onChain.address);
   const historyQuery = useTradingHistory(onChain.address);
@@ -306,8 +318,13 @@ export function TradeTerminal({
   }, [assetsQuery.data]);
 
   const positions: Position[] = useMemo(() => {
-    const activeOrders = ordersQuery.data?.orders ?? [];
-    return (positionsQuery.data?.positions ?? []).map((p, idx) => {
+    const records = [
+      ...(positionsQuery.data?.positions ?? []).map(p => ({ p, owner: onChain.address, orders: ordersQuery.data })),
+      ...(embeddedPositions.data?.positions ?? []).filter(p => p.direction !== "SHORT")
+        .map(p => ({ p, owner: embeddedAddress, orders: embeddedOrders.data })),
+    ];
+    return records.map(({ p, owner, orders }) => {
+      const activeOrders = orders?.orders ?? [];
       const symTicker =
         tickerByAddress.get((p.asset ?? "").toLowerCase()) ??
         tickerFromSymbol(p.symbol ?? "") ??
@@ -353,7 +370,9 @@ export function TradeTerminal({
       }, 0);
 
       return {
-        id: `${p.asset}-${p.direction ?? "LONG"}-${idx}`,
+        id: `${owner}-${p.asset}-${p.direction ?? "LONG"}`,
+        owner,
+        assetAddress: isAddress(p.asset) ? p.asset : undefined,
         symbol: cfg.ticker,
         tokenSymbol: cfg.tokenSymbol,
         side: isLongPos ? "long" : "short",
@@ -380,10 +399,14 @@ export function TradeTerminal({
         openedAt: fmtRelativeTs(p.opened_at),
       };
     });
-  }, [positionsQuery.data?.positions, ordersQuery.data?.orders, livePrice, tickerByAddress]);
+  }, [positionsQuery.data, embeddedPositions.data, ordersQuery.data, embeddedOrders.data,
+    embeddedAddress, onChain.address, livePrice, tickerByAddress]);
 
   const orders: OrderItem[] = useMemo(() => {
-    return (ordersQuery.data?.orders ?? []).map((o) => {
+    return [
+      ...(ordersQuery.data?.orders ?? []).map(o => ({ o, owner: onChain.address })),
+      ...(embeddedOrders.data?.orders ?? []).map(o => ({ o, owner: embeddedAddress })),
+    ].map(({ o, owner }) => {
       const symTicker =
         tickerByAddress.get((o.asset ?? "").toLowerCase()) ??
         tickerFromSymbol(o.symbol ?? "") ??
@@ -397,6 +420,7 @@ export function TradeTerminal({
           : (fromUnits(o.amount, 8) ?? 0) * triggerPrice;
       return {
         id: String(o.order_id),
+        owner,
         orderId: String(o.order_id),
         symbol: cfg.ticker,
         tokenSymbol: cfg.tokenSymbol,
@@ -422,10 +446,11 @@ export function TradeTerminal({
         txHash: o.tx_hash ?? null,
       };
     });
-  }, [ordersQuery.data?.orders, tickerByAddress]);
+  }, [ordersQuery.data, embeddedOrders.data, embeddedAddress, onChain.address, tickerByAddress]);
 
   const history: HistoryItem[] = useMemo(() => {
-    return (historyQuery.data ?? []).map((h, idx) => {
+    return [...(historyQuery.data ?? []), ...(embeddedHistory.data ?? [])]
+      .sort((a, b) => (b.block_timestamp ?? 0) - (a.block_timestamp ?? 0)).map((h, idx) => {
       const symTicker =
         tickerByAddress.get((h.asset ?? "").toLowerCase()) ??
         tickerFromSymbol(h.symbol ?? "") ??
@@ -466,7 +491,7 @@ export function TradeTerminal({
         status: "Executed",
       };
     });
-  }, [historyQuery.data, tickerByAddress]);
+  }, [historyQuery.data, embeddedHistory.data, tickerByAddress]);
 
   const visiblePositions = walletConnected ? positions : [];
   const visibleOrders = walletConnected ? orders : [];
@@ -529,6 +554,13 @@ export function TradeTerminal({
       window.removeEventListener("resize", updateIndicator);
     };
   }, [activeTab, selectedSymbol, positions.length, orders.length]);
+
+  const onLongConfirmed = async (txHash: string) => {
+    await refreshAfterTrade(queryClient);
+    setActiveTab("Positions");
+    setTradeSubTab("Positions");
+    emitTxNotification({ type: "success", title: "Transaction confirmed", txHash });
+  };
 
   const handleOrderPanelSubmit = async ({
     side,
@@ -898,13 +930,17 @@ export function TradeTerminal({
         )}
 
         {walletConnected && tradeSubTab === "Positions" && (
-          <PositionManager
-            positions={visiblePositions}
-            onClosePosition={handleClosePosition}
-            onAddMargin={handleAddMargin}
-            onCreateCloseOrder={handleCreateCloseOrder}
-            embedded
-          />
+          <>
+            <PositionWallet key={onChain.address} />
+            <PositionManager
+              positions={visiblePositions}
+              onClosePosition={handleClosePosition}
+              onAddMargin={handleAddMargin}
+              onMarginConfirmed={onLongConfirmed}
+              onCreateCloseOrder={handleCreateCloseOrder}
+              embedded
+            />
+          </>
         )}
 
         {walletConnected && tradeSubTab === "Orders" && (
@@ -963,7 +999,10 @@ export function TradeTerminal({
                       </td>
                       <td className="py-2.5 px-4 text-right font-sans">
                         <span className="text-[11px] text-[#549e55] mr-3">{o.status}</span>
-                        <button
+                        {embeddedAddress && o.owner === embeddedAddress ? (
+                          <PositionAction owner={embeddedAddress} label="Cancel" onConfirmed={onLongConfirmed}
+                            data={encodeFunctionData({ abi: BROKEX_ROUTER_ABI, functionName: "cancelOrder", args: [BigInt(o.orderId)] })} />
+                        ) : <button
                           type="button"
                           onClick={() => {
                             const oid = BigInt(o.orderId);
@@ -972,7 +1011,7 @@ export function TradeTerminal({
                           className="text-[11.5px] text-[#db6973] hover:underline cursor-pointer"
                         >
                           Cancel
-                        </button>
+                        </button>}
                       </td>
                     </tr>
                   ))}
@@ -1258,7 +1297,10 @@ export function TradeTerminal({
               >
                 {(() => {
                   const existingLongPos = positions.find(
-                    (p) => p.symbol === asset.ticker && p.side === "long"
+                    (p) => p.symbol === asset.ticker && p.side === "long" && p.owner === onChain.address
+                  );
+                  const embeddedLong = positions.find(
+                    (p) => p.symbol === asset.ticker && p.side === "long" && p.owner === embeddedAddress
                   );
                   const riskNum = oracleQuery.data?.riskPrice ?? null;
                   const clNum = oracleQuery.data?.primary?.price ?? null;
@@ -1288,6 +1330,7 @@ export function TradeTerminal({
                       availableSharesForShortRaw={tradingAsset.availableSharesForShortRaw}
                       totalLongSharesRaw={tradingAsset.totalLongSharesRaw}
                       totalBorrowedSharesRaw={tradingAsset.totalBorrowedSharesRaw}
+                      embeddedLong={embeddedLong}
                       existingLongSharesRaw={existingLongPos?.rawShares}
                       existingLongDebtUsdcRaw={existingLongPos?.rawDebtUsdc}
                       isConnected={walletConnected}
@@ -1296,6 +1339,7 @@ export function TradeTerminal({
                       txHash={tx.txHash}
                       txError={tx.errorMsg}
                       onSubmitOrder={handleOrderPanelSubmit}
+                      onLongConfirmed={onLongConfirmed}
                     />
                   );
                 })()}
